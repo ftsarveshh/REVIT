@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, TextInput, TouchableOpacity, ScrollView, FlatList } from 'react-native';
 import { X, Plus, Eye, Edit } from 'lucide-react-native';
 import { useApp, THEME_CONFIG } from '@/providers/AppProvider';
@@ -6,9 +6,11 @@ import { getTodayDate } from '@/utilities/dateUtils';
 
 interface NotesSectionProps {
   onViewNotesPress: () => void;
+  editingNoteFromHistory?: { id: string; note: any } | null;
+  onEditModeEntered?: () => void;
 }
 
-export default function NotesSection({ onViewNotesPress }: NotesSectionProps) {
+export default function NotesSection({ onViewNotesPress, editingNoteFromHistory, onEditModeEntered }: NotesSectionProps) {
   const { theme, getTodayNotes, addNote, deleteNote, updateNote } = useApp();
   const currentTheme = THEME_CONFIG[theme];
 
@@ -22,6 +24,16 @@ export default function NotesSection({ onViewNotesPress }: NotesSectionProps) {
   const todayNotes = getTodayNotes();
   const remainingNoteSlots = 1 - todayNotes.length;
   const canAddMore = remainingNoteSlots > 0;
+
+  // Handle external edit trigger from NotesViewModal
+  useEffect(() => {
+    if (editingNoteFromHistory) {
+      handleEditNote(editingNoteFromHistory.id, editingNoteFromHistory.note);
+      if (onEditModeEntered) {
+        onEditModeEntered();
+      }
+    }
+  }, [editingNoteFromHistory]);
 
   const handleEditNote = (noteId: string, note: any) => {
     // Set the input fields with the note's current content for editing
@@ -203,14 +215,9 @@ export default function NotesSection({ onViewNotesPress }: NotesSectionProps) {
                     <Text style={[styles.noteCardHeading, { color: currentTheme.text }]}>
                       {note.heading}
                     </Text>
-                    <View style={styles.noteActionButtons}>
-                      <TouchableOpacity onPress={() => handleEditNote(note.id, note)}>
-                        <Edit color={currentTheme.accent} size={22} />
-                      </TouchableOpacity>
-                      <TouchableOpacity onPress={() => handleDeleteNote(note.id)}>
-                        <X color={currentTheme.accent} size={22} />
-                      </TouchableOpacity>
-                    </View>
+                    <TouchableOpacity onPress={() => handleEditNote(note.id, note)} style={styles.editNoteButton}>
+                      <Edit color={currentTheme.accent} size={20} strokeWidth={2} />
+                    </TouchableOpacity>
                   </View>
                   <Text style={[styles.lastEditedTime, { color: currentTheme.secondaryText }]}>
                     Last edited: {formattedDate}
@@ -384,6 +391,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+  },
+  editNoteButton: {
+    padding: 6,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   noteCardHeading: {
     fontSize: 16,

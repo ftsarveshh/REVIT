@@ -153,12 +153,12 @@ const HabitCardList = React.memo(function HabitCardList({ habit, habitLogsMap, t
         <TouchableOpacity
           style={[
             styles.menuButton,
-            { backgroundColor: 'rgba(255,255,255,0.06)', borderColor: 'rgba(255,255,255,0.15)', borderWidth: 1 }
+            { backgroundColor: habit.color + '40', borderColor: habit.color, borderWidth: 1.5 }
           ]}
           onPress={() => setShowMenu(true)}
           activeOpacity={0.7}
         >
-          <MaterialIcons name="edit" size={16} color={theme.secondaryText} />
+          <MaterialIcons name="more-vert" size={18} color={habit.color} />
         </TouchableOpacity>
       </View>
       <View style={styles.gridWrapper}>
@@ -227,7 +227,7 @@ const HabitCardList = React.memo(function HabitCardList({ habit, habitLogsMap, t
               activeOpacity={0.7}
             >
               <MaterialIcons name="delete" size={20} color="#FF6B6B" />
-              <Text style={[styles.menuItemText, { color: '#FF6B6B' }]}>Delete Habit</Text>
+              <Text style={[styles.menuItemText, { color: '#FF6B6B' }]}>Remove Habit</Text>
             </TouchableOpacity>
           </View>
         </TouchableOpacity>

@@ -14,13 +14,17 @@ import {
   getMonthlyIncome,
   getMonthlyExpense,
   getMonthlyNetSavings,
+  getMonthlyDistance,
+  getMonthlySteps,
 } from '@/utilities/monthlyIndicatorUtils';
 
 export default function HomeScreen() {
   const router = useRouter();
   const sleepTrackerRef = useRef<any>(null);
+  const notesSectionRef = useRef<ScrollView>(null);
   const [showSleepModal, setShowSleepModal] = React.useState(false);
   const [showNotesModal, setShowNotesModal] = useState(false);
+  const [editingNoteFromHistory, setEditingNoteFromHistory] = useState<{ id: string; note: any } | null>(null);
   const {
     habits,
     transactions,
@@ -42,8 +46,8 @@ export default function HomeScreen() {
   } = useApp();
   const currentTheme = THEME_CONFIG[theme];
 
-  // Fallback currency symbol (users may not have this property)
-  const currencySymbol = '₹';
+  // Get currency symbol from user profile, default to ₹
+  const currencySymbol = userProfile?.currencySymbol || '₹';
 
   // Debug: Log sleep sessions when they change
   useEffect(() => {
@@ -56,11 +60,8 @@ export default function HomeScreen() {
   const todayFoods = getTodayFoodLogs();
   const todayCalories = todayFoods.reduce((sum, f) => sum + f.calories, 0);
 
-  // Calculate today's spending
+  // Calculate today's date for sleep and other daily metrics
   const today = new Date().toISOString().split('T')[0];
-  const todayExpense = transactions
-    .filter(t => t.type === 'expense' && t.date.split('T')[0] === today)
-    .reduce((sum, t) => sum + t.amount, 0);
 
   // Use monthly indicator utilities for accurate monthly calculations
   const monthlyIncome = getMonthlyIncome(transactions);
@@ -69,7 +70,7 @@ export default function HomeScreen() {
   
   const territoryKm = getTotalTerritory();
   const totalSteps = getTotalSteps();
-  const distanceKm = getTotalDistance();
+  const distanceKm = getMonthlyDistance(runSessions);
 
   // Get today's sleep data
   const todaySleep = sleepSessions.find(s => s.date === today);
@@ -89,6 +90,19 @@ export default function HomeScreen() {
   const handleSleepPress = () => setShowSleepModal(true); // Open sleep modal
   const handleStepsPress = () => router.push('/(tabs)/territory'); // Territory/Running for steps
   const handleDistancePress = () => router.push('/(tabs)/territory'); // Territory/Running for distance
+
+  const handleEditNoteFromHistory = (noteId: string, note: any) => {
+    // Close the notes history modal
+    setShowNotesModal(false);
+    
+    // Set the note to be edited
+    setEditingNoteFromHistory({ id: noteId, note });
+    
+    // Scroll to notes section
+    setTimeout(() => {
+      notesSectionRef.current?.scrollTo({ y: 0, animated: true });
+    }, 100);
+  };
 
   const generateInsight = () => {
     const insights: string[] = [];
@@ -130,7 +144,7 @@ export default function HomeScreen() {
 
   return (
     <>
-    <ScrollView style={[styles.container, { backgroundColor: currentTheme.background }]} contentContainerStyle={styles.contentContainer}>
+    <ScrollView ref={notesSectionRef} style={[styles.container, { backgroundColor: currentTheme.background }]} contentContainerStyle={styles.contentContainer}>
       <View style={styles.header}>
         <View>
           <Text style={[styles.greeting, { color: currentTheme.text }]}>Welcome back {userProfile.name}</Text>
@@ -164,7 +178,7 @@ export default function HomeScreen() {
           <View style={styles.statItem}>
             <StatCard
               icon={DollarSign}
-              value={`${currencySymbol}${todayExpense}`}
+              value={`${currencySymbol}${monthlyExpense.toFixed(0)}`}
               label="Spent"
               iconColor="#EF4444"
               onPress={handleSpentPress}
@@ -214,7 +228,11 @@ export default function HomeScreen() {
 
       <YearProgressCard year={new Date().getFullYear()} />
 
-      <NotesSection onViewNotesPress={() => setShowNotesModal(true)} />
+      <NotesSection 
+        onViewNotesPress={() => setShowNotesModal(true)}
+        editingNoteFromHistory={editingNoteFromHistory}
+        onEditModeEntered={() => setEditingNoteFromHistory(null)}
+      />
 
       <ChartCard
         title="7-Day Habit Streak"
@@ -281,7 +299,11 @@ export default function HomeScreen() {
       <View style={styles.bottomPadding} />
     </ScrollView>
 
-      <NotesViewModal visible={showNotesModal} onClose={() => setShowNotesModal(false)} />
+      <NotesViewModal 
+        visible={showNotesModal} 
+        onClose={() => setShowNotesModal(false)}
+        onEditNote={handleEditNoteFromHistory}
+      />
     </>
   );
 }

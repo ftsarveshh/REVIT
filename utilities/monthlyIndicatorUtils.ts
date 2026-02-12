@@ -92,3 +92,37 @@ export const getMonthlyNetSavings = (transactions: any[], month?: number, year?:
   const expense = getMonthlyExpense(transactions, month, year);
   return income - expense;
 };
+
+/**
+ * Filters run sessions for the current month
+ */
+export const getMonthlyRunSessions = (
+  runSessions: any[],
+  month?: number,
+  year?: number
+) => {
+  const { month: currentMonth, year: currentYear } = getCurrentMonthYear();
+  const targetMonth = month ?? currentMonth;
+  const targetYear = year ?? currentYear;
+
+  return runSessions.filter((session) => {
+    const sessionDate = new Date(session.date);
+    return sessionDate.getMonth() === targetMonth && sessionDate.getFullYear() === targetYear;
+  });
+};
+
+/**
+ * Calculates total distance for the current month
+ */
+export const getMonthlyDistance = (runSessions: any[], month?: number, year?: number) => {
+  const monthlySessions = getMonthlyRunSessions(runSessions, month, year);
+  return monthlySessions.reduce((sum, session) => sum + session.distance, 0);
+};
+
+/**
+ * Calculates total steps for the current month
+ */
+export const getMonthlySteps = (runSessions: any[], month?: number, year?: number) => {
+  const monthlySessions = getMonthlyRunSessions(runSessions, month, year);
+  return monthlySessions.reduce((sum, session) => sum + session.steps, 0);
+};

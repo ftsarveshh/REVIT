@@ -14,7 +14,7 @@ import {
   ScrollView,
 } from 'react-native';
 import { BlurView } from 'expo-blur';
-import { X, Flame, Edit3, Calendar as CalendarIcon, ChevronLeft, ChevronRight, Activity } from 'lucide-react-native';
+import { X, Flame, Calendar as CalendarIcon, ChevronLeft, ChevronRight, Activity } from 'lucide-react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { THEME_CONFIG, Habit } from '@/providers/AppProvider';
 import { useAlert } from '@/providers/AlertProvider';
@@ -158,20 +158,12 @@ const CompactCalendarGrid = React.memo(({ year, month, habitId, habitLogsMap, ha
 // Main HabitDetailModal - Non-scrollable fixed layout
 const HabitDetailModal = React.memo(({ visible, habit, habitLogsMap, theme, onClose, onDayPress, onEdit, onDelete }: HabitDetailModalProps) => {
   const { showConfirm } = useAlert();
+  const [showMenu, setShowMenu] = useState(false);
   const today = new Date();
   const [displayedYear, setDisplayedYear] = useState(today.getFullYear());
   const [displayedMonth, setDisplayedMonth] = useState(today.getMonth() + 1);
-  const [showMenu, setShowMenu] = useState(false);
-
-  const handleMenuEdit = useCallback(() => {
-    setShowMenu(false);
-    if (onEdit && habit) {
-      onEdit(habit);
-    }
-  }, [habit, onEdit]);
 
   const handleMenuDelete = useCallback(() => {
-    setShowMenu(false);
     if (habit) {
       showConfirm(
         'Delete Habit',
@@ -185,6 +177,13 @@ const HabitDetailModal = React.memo(({ visible, habit, habitLogsMap, theme, onCl
       );
     }
   }, [habit, onDelete, onClose, showConfirm]);
+
+  const handleMenuEdit = useCallback(() => {
+    setShowMenu(false);
+    if (onEdit && habit) {
+      onEdit(habit);
+    }
+  }, [habit, onEdit]);
 
   const panResponder = useRef(
     PanResponder.create({
@@ -241,9 +240,14 @@ const HabitDetailModal = React.memo(({ visible, habit, habitLogsMap, theme, onCl
                   <Text style={styles.headerDescription}>No Description</Text>
                 </View>
               </View>
-              <TouchableOpacity onPress={onClose} style={[styles.closeBtn, { backgroundColor: '#1f1f22' }]} activeOpacity={0.7}>
-                <X size={20} color="#fff" strokeWidth={2} />
-              </TouchableOpacity>
+              <View style={styles.headerActions}>
+                <TouchableOpacity onPress={() => setShowMenu(true)} style={[styles.menuBtn, { backgroundColor: '#1f1f22' }]} activeOpacity={0.7}>
+                  <MaterialIcons name="more-vert" size={24} color="#fff" />
+                </TouchableOpacity>
+                <TouchableOpacity onPress={onClose} style={[styles.closeBtn, { backgroundColor: '#1f1f22' }]} activeOpacity={0.7}>
+                  <X size={20} color="#fff" strokeWidth={2} />
+                </TouchableOpacity>
+              </View>
             </View>
 
             {/* CONTENT AREA - Scrollable to show all calendar dates */}
@@ -261,13 +265,6 @@ const HabitDetailModal = React.memo(({ visible, habit, habitLogsMap, theme, onCl
                 </TouchableOpacity>
 
                 <View style={styles.rightControls}>
-                  <TouchableOpacity 
-                    style={[styles.iconBtnOutline, { borderColor: '#2a2a2d', borderWidth: 1 }]} 
-                    activeOpacity={0.7}
-                    onPress={() => setShowMenu(true)}
-                  >
-                    <Edit3 size={18} color="#fff" strokeWidth={2} />
-                  </TouchableOpacity>
                 </View>
               </View>
 
@@ -333,7 +330,7 @@ const HabitDetailModal = React.memo(({ visible, habit, habitLogsMap, theme, onCl
               activeOpacity={0.7}
             >
               <MaterialIcons name="delete" size={20} color="#FF6B6B" />
-              <Text style={[styles.menuItemText, { color: '#FF6B6B' }]}>Delete Habit</Text>
+              <Text style={[styles.menuItemText, { color: '#FF6B6B' }]}>Remove Habit</Text>
             </TouchableOpacity>
           </View>
         </TouchableOpacity>
@@ -349,7 +346,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    height: Math.min(screenHeight * 0.98, 920),
+    height: Math.min(screenHeight * 0.97, 920),
     borderTopLeftRadius: 22,
     borderTopRightRadius: 22,
     overflow: 'hidden',
@@ -380,7 +377,9 @@ const styles = StyleSheet.create({
   headerText: { flex: 1 },
   headerTitle: { fontSize: 18, fontWeight: '700', color: '#fff', marginBottom: 2 },
   headerDescription: { fontSize: 12, color: 'rgba(255,255,255,0.5)' },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   closeBtn: { width: 32, height: 32, borderRadius: 8, justifyContent: 'center', alignItems: 'center', flexShrink: 0 },
+  menuBtn: { width: 32, height: 32, borderRadius: 8, justifyContent: 'center', alignItems: 'center', flexShrink: 0 },
 
   // HEATMAP
   heatmapSection: { marginBottom: 8, flexShrink: 0 },

@@ -1,5 +1,5 @@
 import React, { useMemo, useCallback, useRef, useEffect, useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, PanResponder, Animated, Modal } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, PanResponder, Animated } from 'react-native';
 import CompletionCell from './CompletionCell';
 import { THEME_CONFIG, Habit } from '@/providers/AppProvider';
 import { useAlert } from '@/providers/AlertProvider';
@@ -44,7 +44,6 @@ const HabitCardTile = React.memo(({ habit, habitLogsMap, theme, onDayPress, onPr
   const todayLog = habitLogsMap.get(`${habit.id}|${today}`);
   const isTodayCompleted = !!todayLog?.completed;
   const scrollViewRef = useRef<ScrollView>(null);
-  const [showMenu, setShowMenu] = useState(false);
 
   // ⚠️ CRITICAL FIX: Use authoritativeMonth as single source of truth for month cursor
   // This prevents state resets and ensures swipes persist across renders
@@ -110,25 +109,7 @@ const HabitCardTile = React.memo(({ habit, habitLogsMap, theme, onDayPress, onPr
     onDayPress(habit.id, today);
   }, [habit.id, onDayPress, today]);
 
-  const handleMenuEdit = useCallback(() => {
-    setShowMenu(false);
-    if (onEdit) {
-      onEdit(habit);
-    }
-  }, [habit, onEdit]);
 
-  const handleMenuDelete = useCallback(() => {
-    setShowMenu(false);
-    showConfirm(
-      'Delete Habit',
-      `Are you sure you want to delete "${habit.title}"? This action cannot be undone.`,
-      () => {
-        if (onDelete) {
-          onDelete(habit.id);
-        }
-      }
-    );
-  }, [habit, onDelete, showConfirm]);
 
   // Use refs to avoid stale closures in gesture handler
   const authoritativeMonthRef = useRef<string>(authoritativeMonth);
@@ -285,16 +266,6 @@ const HabitCardTile = React.memo(({ habit, habitLogsMap, theme, onDayPress, onPr
             {formatMonth(displayedMonth)}
           </Text>
         </View>
-        <TouchableOpacity
-          style={[
-            styles.menuButton,
-            { backgroundColor: 'rgba(255,255,255,0.06)', borderColor: 'rgba(255,255,255,0.15)', borderWidth: 1 }
-          ]}
-          onPress={() => setShowMenu(true)}
-          activeOpacity={0.7}
-        >
-          <MaterialIcons name="edit" size={14} color={theme.secondaryText} />
-        </TouchableOpacity>
       </View>
       {/* ⚠️ CRITICAL FIX: Attach panResponder directly to grid container for swipe priority */}
       {/* This ensures horizontal swipe gestures are processed before TouchableOpacity press */}
@@ -341,45 +312,6 @@ const HabitCardTile = React.memo(({ habit, habitLogsMap, theme, onDayPress, onPr
         </View>
       </ScrollView>
       </View>
-
-      {/* Menu Modal */}
-      <Modal
-        visible={showMenu}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowMenu(false)}
-      >
-        <TouchableOpacity
-          style={styles.modalOverlay}
-          activeOpacity={1}
-          onPress={() => setShowMenu(false)}
-        >
-          <View
-            style={[
-              styles.menuModal,
-              { backgroundColor: theme.secondaryBackground, borderColor: theme.border }
-            ]}
-            onStartShouldSetResponder={() => true}
-          >
-            <TouchableOpacity
-              style={[styles.menuItem, { borderBottomColor: theme.border }]}
-              onPress={handleMenuEdit}
-              activeOpacity={0.7}
-            >
-              <MaterialIcons name="edit" size={18} color={theme.accent} />
-              <Text style={[styles.menuItemText, { color: theme.text }]}>Edit</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.menuItem}
-              onPress={handleMenuDelete}
-              activeOpacity={0.7}
-            >
-              <MaterialIcons name="delete" size={18} color="#FF6B6B" />
-              <Text style={[styles.menuItemText, { color: '#FF6B6B' }]}>Delete</Text>
-            </TouchableOpacity>
-          </View>
-        </TouchableOpacity>
-      </Modal>
     </TouchableOpacity>
   );
 });
@@ -434,43 +366,6 @@ const styles = StyleSheet.create({
     marginBottom: 2,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  menuButton: {
-    width: 24,
-    height: 24,
-    borderRadius: 6,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginLeft: 4,
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  menuModal: {
-    borderRadius: 10,
-    borderWidth: 1,
-    overflow: 'hidden',
-    minWidth: 150,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 4,
-    elevation: 5,
-  },
-  menuItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderBottomWidth: 1,
-  },
-  menuItemText: {
-    fontSize: 13,
-    fontWeight: '500',
-    marginLeft: 10,
   },
 });
 

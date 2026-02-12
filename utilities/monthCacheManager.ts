@@ -140,7 +140,7 @@ class PreloadQueue {
     if (this.queue.size === 0) return null;
 
     // Get highest priority item
-    let highestPriority = 'low';
+    let highestPriority: 'high' | 'normal' | 'low' = 'low';
     let targetMonth: string | null = null;
 
     for (const [month, request] of this.queue.entries()) {
@@ -152,7 +152,7 @@ class PreloadQueue {
 
     if (targetMonth) {
       this.queue.delete(targetMonth);
-      return { month: targetMonth, priority: highestPriority as any };
+      return { month: targetMonth, priority: highestPriority as 'high' | 'normal' | 'low' };
     }
 
     return null;

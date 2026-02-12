@@ -163,6 +163,7 @@ export interface UserProfile {
   selectedPlan: 'basic' | 'standard' | 'premium' | 'custom';
   joinDate: string;
   profileImage?: string;
+  currencySymbol?: string;
 }
 
 export interface Note {

@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { Activity, X, Edit2, Flame, Calendar as CalendarIcon, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Activity, X, Edit2, Flame, Calendar as CalendarIcon, ChevronLeft, ChevronRight } from 'lucide-react-native';
 
 // Constants
 const MONTHS = ['Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Jan'];

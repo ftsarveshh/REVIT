@@ -184,7 +184,7 @@ export default forwardRef(function HabitGrid({ habits }: HabitGridProps, ref) {
     setEditingHabit(habit);
     setNewHabitTitle(habit.title);
     setSelectedColor(habit.color);
-    setSelectedIcon(habit.icon);
+    setSelectedIcon(habit.icon || null);
     setShowEditModal(true);
   }, []);
 
@@ -332,6 +332,13 @@ export default forwardRef(function HabitGrid({ habits }: HabitGridProps, ref) {
                   if (index < orderedHabits.length - 1) {
                     handleMoveHabit(index, index + 1);
                   }
+                }}
+                onEdit={(habit) => {
+                  setEditingHabit(habit);
+                  setShowEditModal(true);
+                }}
+                onDelete={(habitId) => {
+                  removeHabit(habitId);
                 }}
                 theme={currentTheme}
               />
@@ -539,7 +546,7 @@ export default forwardRef(function HabitGrid({ habits }: HabitGridProps, ref) {
                   }}
                   onPress={() => setSelectedIcon(icon)}
                 >
-                  <MaterialIcons name={icon} size={28} color={selectedIcon === icon ? '#fff' : currentTheme.text} />
+                  <MaterialIcons name={icon as any} size={28} color={selectedIcon === icon ? '#fff' : currentTheme.text} />
                 </TouchableOpacity>
               ))}
             </ScrollView>
@@ -658,7 +665,7 @@ export default forwardRef(function HabitGrid({ habits }: HabitGridProps, ref) {
                   }}
                   onPress={() => setSelectedIcon(icon)}
                 >
-                  <MaterialIcons name={icon} size={28} color={selectedIcon === icon ? '#fff' : currentTheme.text} />
+                  <MaterialIcons name={icon as any} size={28} color={selectedIcon === icon ? '#fff' : currentTheme.text} />
                 </TouchableOpacity>
               ))}
             </ScrollView>

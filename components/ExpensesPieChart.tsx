@@ -198,12 +198,11 @@ const ExpensesPieChart: React.FC<ExpensesPieChartProps> = ({
                         strokeWidth="1.5"
                         opacity="0.7"
                       />
-                      {/* External label background */}
+                      {/* External label background - removed rx attribute as it's not valid for Path */}
                       <Path
                         d={`M ${slice.externalLabelX - 28} ${slice.externalLabelY - 14} L ${slice.externalLabelX + 28} ${slice.externalLabelY - 14} L ${slice.externalLabelX + 28} ${slice.externalLabelY + 14} L ${slice.externalLabelX - 28} ${slice.externalLabelY + 14} Z`}
                         fill={slice.color}
                         opacity="0.85"
-                        rx="4"
                       />
                       {/* Label text */}
                       <SvgText

@@ -85,6 +85,7 @@ export default function MoneyScreen() {
   const [showDayModal, setShowDayModal] = useState(false);
   const [showCustomCategoryModal, setShowCustomCategoryModal] = useState(false);
   const [showBudgetModal, setShowBudgetModal] = useState(false);
+  const [showSpendingTableModal, setShowSpendingTableModal] = useState(false);
   const [showCategoryDetailsModal, setShowCategoryDetailsModal] = useState(false);
   const [showAllTransactionsModal, setShowAllTransactionsModal] = useState(false);
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
@@ -109,6 +110,74 @@ export default function MoneyScreen() {
   const [budgetCategoryEdit, setBudgetCategoryEdit] = useState<string | null>(null);
   const [budgetLimitInput, setBudgetLimitInput] = useState('');
   const [editingBudgetId, setEditingBudgetId] = useState<string | null>(null);
+
+  // Filter transactions from past 4 months for recent transactions display
+  const getTransactionsFromPast4Months = () => {
+    const today = new Date();
+    const fourMonthsAgo = new Date(today.getFullYear(), today.getMonth() - 4, today.getDate());
+    
+    return transactions.filter(tx => {
+      const txDate = new Date(tx.date);
+      return txDate >= fourMonthsAgo && txDate <= today;
+    });
+  };
+
+  const recentTransactions = getTransactionsFromPast4Months();
+
+  // Calculate monthly income and expense data for past 12 months
+  const getMonthlySpendingData = () => {
+    const today = new Date();
+    const months = [];
+    const monthData = {
+      income: {} as Record<string, number>,
+      expense: {} as Record<string, number>,
+    };
+
+    const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 
+                        'July', 'August', 'September', 'October', 'November', 'December'];
+
+    // Get data for past 12 months (including current month)
+    for (let i = 11; i >= 0; i--) {
+      const date = new Date(today.getFullYear(), today.getMonth() - i, 1);
+      const year = date.getFullYear();
+      const month = date.getMonth();
+      const monthKey = `${year}-${String(month + 1).padStart(2, '0')}`;
+      const monthName = monthNames[month];
+
+      months.push({ 
+        name: monthName.substring(0, 3), 
+        fullName: monthName, 
+        year, 
+        month: month + 1,
+        key: monthKey 
+      });
+
+      // Initialize with 0
+      monthData.income[monthKey] = 0;
+      monthData.expense[monthKey] = 0;
+    }
+
+    // Aggregate transactions by month
+    transactions.forEach(tx => {
+      const txDate = new Date(tx.date);
+      const txYear = txDate.getFullYear();
+      const txMonth = txDate.getMonth();
+      const monthKey = `${txYear}-${String(txMonth + 1).padStart(2, '0')}`;
+
+      // Only include data if it's within our 12-month window
+      if (monthData.income.hasOwnProperty(monthKey)) {
+        if (tx.type === 'income') {
+          monthData.income[monthKey] += tx.amount;
+        } else {
+          monthData.expense[monthKey] += tx.amount;
+        }
+      }
+    });
+
+    return { months, monthData };
+  };
+
+  const { months: monthsList, monthData: monthlyData } = getMonthlySpendingData();
 
   const totalIncome = transactions.filter(t => t.type === 'income').reduce((sum, t) => sum + t.amount, 0);
   const totalExpense = transactions.filter(t => t.type === 'expense').reduce((sum, t) => sum + t.amount, 0);
@@ -406,13 +475,22 @@ export default function MoneyScreen() {
       <View style={[styles.header, { backgroundColor: currentTheme.secondaryBackground }]}>
         <View style={styles.headerContent}>
           <Text style={[styles.title, { color: currentTheme.text }]}>Money</Text>
-          <TouchableOpacity 
-            style={[styles.budgetButton, { backgroundColor: currentTheme.accent }]}
-            onPress={() => setShowBudgetModal(true)}
-          >
-            <Target size={18} color="#FFFFFF" />
-            <Text style={styles.budgetButtonText}>Budget</Text>
-          </TouchableOpacity>
+          <View style={styles.headerButtonsGroup}>
+            <TouchableOpacity 
+              style={[styles.budgetButton, { backgroundColor: currentTheme.accent }]}
+              onPress={() => setShowBudgetModal(true)}
+            >
+              <Target size={18} color="#FFFFFF" />
+              <Text style={styles.budgetButtonText}>Budget</Text>
+            </TouchableOpacity>
+            <TouchableOpacity 
+              style={[styles.budgetButton, { backgroundColor: currentTheme.accent }]}
+              onPress={() => setShowSpendingTableModal(true)}
+            >
+              <DollarSign size={18} color="#FFFFFF" />
+              <Text style={styles.budgetButtonText}>Spending</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       </View>
 
@@ -522,8 +600,8 @@ export default function MoneyScreen() {
         {/* Recent Transactions Section */}
         <View style={[styles.recentTransactionsSection, { paddingHorizontal: 16, marginTop: 16, marginBottom: 16 }]}>
           <View style={[styles.sectionHeaderRow, { justifyContent: 'space-between', alignItems: 'center' }]}>
-            <Text style={[styles.sectionTitle, { color: currentTheme.text }]}>Recent Transactions</Text>
-            {transactions.length > 0 && (
+            <Text style={[styles.sectionTitle, { color: currentTheme.text }]}>Recent Transactions (Past 4 Months)</Text>
+            {recentTransactions.length > 0 && (
               <TouchableOpacity 
                 style={[styles.viewAllButton, { backgroundColor: currentTheme.accent }]}
                 onPress={() => setShowAllTransactionsModal(true)}
@@ -532,7 +610,7 @@ export default function MoneyScreen() {
               </TouchableOpacity>
             )}
           </View>
-          {transactions.slice(0, 5).map(transaction => (
+          {recentTransactions.slice(0, 5).map(transaction => (
             <TouchableOpacity
               key={transaction.id}
               style={[styles.recentTransactionCard, { backgroundColor: currentTheme.card, borderColor: currentTheme.border }]}
@@ -565,9 +643,9 @@ export default function MoneyScreen() {
               </View>
             </TouchableOpacity>
           ))}
-          {transactions.length === 0 && (
+          {recentTransactions.length === 0 && (
             <Text style={[styles.emptyTransactionsText, { color: currentTheme.secondaryText }]}>
-              No recent transactions
+              No recent transactions in the past 4 months
             </Text>
           )}
         </View>
@@ -1462,74 +1540,186 @@ export default function MoneyScreen() {
 
             <ScrollView style={styles.dayTransactionsList} showsVerticalScrollIndicator={false}>
               {transactions.length > 0 ? (
-                transactions
-                  .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-                  .map(transaction => (
-                    <TouchableOpacity
-                      key={transaction.id}
-                      style={[styles.dayTransactionCard, { backgroundColor: currentTheme.card, borderColor: currentTheme.border }]}
-                      activeOpacity={0.8}
-                      onPress={() => {
-                        setEditTx(transaction);
-                        setShowAllTransactionsModal(false);
-                        setShowAddModal(true);
-                        setSelectedType(transaction.type);
-                        setSelectedCategory(transaction.category);
-                        setResult(transaction.amount.toString());
-                        setIsCalculated(true);
-                        setNotes(transaction.notes || '');
-                      }}
-                      onLongPress={() => handleRemoveTransaction(transaction.id)}
-                    >
-                      <View style={styles.dayTransactionLeft}>
-                        <Text style={[styles.dayTransactionCategory, { color: currentTheme.text }]}>{transaction.category}</Text>
-                        <Text style={[styles.dayTransactionDate, { color: currentTheme.secondaryText }]}>
-                          {new Date(transaction.date).toLocaleDateString('en-IN')}
-                        </Text>
-                        {transaction.notes && (
-                          <Text style={[styles.dayTransactionNotes, { color: currentTheme.secondaryText }]} numberOfLines={1}>
-                            {transaction.notes}
-                          </Text>
-                        )}
-                      </View>
-                      <View style={styles.dayTransactionRight}>
-                        <Text style={[
-                          styles.dayTransactionAmount,
-                          transaction.type === 'income' ? styles.incomeText : styles.expenseText
-                        ]}>
-                          {transaction.type === 'income' ? '+' : '-'}{currencySymbol}{transaction.amount}
-                        </Text>
-                        <View style={styles.transactionActions}>
-                          <TouchableOpacity
-                            style={[styles.editIconButton, { backgroundColor: currentTheme.accent + '20' }]}
-                            onPress={() => {
-                              setEditTx(transaction);
-                              setShowAllTransactionsModal(false);
-                              setShowAddModal(true);
-                              setSelectedType(transaction.type);
-                              setSelectedCategory(transaction.category);
-                              setResult(transaction.amount.toString());
-                              setIsCalculated(true);
-                              setNotes(transaction.notes || '');
-                            }}
-                          >
-                            <Edit size={14} color={currentTheme.accent} />
-                          </TouchableOpacity>
-                          <TouchableOpacity
-                            style={styles.deleteButtonSmall}
-                            onPress={() => handleRemoveTransaction(transaction.id)}
-                          >
-                            <Trash2 size={14} color="#EF4444" />
-                          </TouchableOpacity>
-                        </View>
-                      </View>
-                    </TouchableOpacity>
-                  ))
+                (() => {
+                  // Group transactions by month (newest month first)
+                  const sortedTx = [...transactions].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+                  const groupedByMonth = sortedTx.reduce((acc, tx) => {
+                    const txDate = new Date(tx.date);
+                    const monthKey = `${txDate.getFullYear()}-${String(txDate.getMonth() + 1).padStart(2, '0')}`;
+                    const monthName = txDate.toLocaleString('en-US', { month: 'long', year: 'numeric' });
+                    
+                    if (!acc[monthKey]) {
+                      acc[monthKey] = { monthName, transactions: [] };
+                    }
+                    acc[monthKey].transactions.push(tx);
+                    return acc;
+                  }, {} as Record<string, { monthName: string; transactions: typeof transactions }>);
+
+                  return Object.entries(groupedByMonth).map(([monthKey, { monthName, transactions: monthTxs }]) => (
+                    <View key={monthKey}>
+                      <Text style={[styles.monthGroupHeader, { color: currentTheme.accent, paddingHorizontal: 16, paddingVertical: 12, marginTop: 8, fontSize: 13, fontWeight: '600' }]}>
+                        {monthName}
+                      </Text>
+                      {monthTxs.map(transaction => (
+                        <TouchableOpacity
+                          key={transaction.id}
+                          style={[styles.dayTransactionCard, { backgroundColor: currentTheme.card, borderColor: currentTheme.border }]}
+                          activeOpacity={0.8}
+                          onPress={() => {
+                            setEditTx(transaction);
+                            setShowAllTransactionsModal(false);
+                            setShowAddModal(true);
+                            setSelectedType(transaction.type);
+                            setSelectedCategory(transaction.category);
+                            setResult(transaction.amount.toString());
+                            setIsCalculated(true);
+                            setNotes(transaction.notes || '');
+                          }}
+                          onLongPress={() => handleRemoveTransaction(transaction.id)}
+                        >
+                          <View style={styles.dayTransactionLeft}>
+                            <Text style={[styles.dayTransactionCategory, { color: currentTheme.text }]}>{transaction.category}</Text>
+                            <Text style={[styles.dayTransactionDate, { color: currentTheme.secondaryText }]}>
+                              {new Date(transaction.date).toLocaleDateString('en-IN')}
+                            </Text>
+                            {transaction.notes && (
+                              <Text style={[styles.dayTransactionNotes, { color: currentTheme.secondaryText }]} numberOfLines={1}>
+                                {transaction.notes}
+                              </Text>
+                            )}
+                          </View>
+                          <View style={styles.dayTransactionRight}>
+                            <Text style={[
+                              styles.dayTransactionAmount,
+                              transaction.type === 'income' ? styles.incomeText : styles.expenseText
+                            ]}>
+                              {transaction.type === 'income' ? '+' : '-'}{currencySymbol}{transaction.amount}
+                            </Text>
+                            <View style={styles.transactionActions}>
+                              <TouchableOpacity
+                                style={[styles.editIconButton, { backgroundColor: currentTheme.accent + '20' }]}
+                                onPress={() => {
+                                  setEditTx(transaction);
+                                  setShowAllTransactionsModal(false);
+                                  setShowAddModal(true);
+                                  setSelectedType(transaction.type);
+                                  setSelectedCategory(transaction.category);
+                                  setResult(transaction.amount.toString());
+                                  setIsCalculated(true);
+                                  setNotes(transaction.notes || '');
+                                }}
+                              >
+                                <Edit size={14} color={currentTheme.accent} />
+                              </TouchableOpacity>
+                              <TouchableOpacity
+                                style={styles.deleteButtonSmall}
+                                onPress={() => handleRemoveTransaction(transaction.id)}
+                              >
+                                <Trash2 size={14} color="#EF4444" />
+                              </TouchableOpacity>
+                            </View>
+                          </View>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  ));
+                })()
               ) : (
                 <Text style={[styles.emptyDayText, { color: currentTheme.secondaryText }]}>
                   No transactions yet
                 </Text>
               )}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Spending Table Modal - 12 Months Income & Expense as Vertical Table */}
+      <Modal
+        visible={showSpendingTableModal}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setShowSpendingTableModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, { backgroundColor: currentTheme.secondaryBackground }]}>
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: currentTheme.text }]}>
+                12-Month Spending Overview
+              </Text>
+              <TouchableOpacity onPress={() => setShowSpendingTableModal(false)}>
+                <X size={24} color={currentTheme.secondaryText} />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView 
+              style={styles.spendingTableScroll}
+              showsVerticalScrollIndicator={true}
+              scrollEventThrottle={16}
+            >
+              <View style={styles.spendingTableVertical}>
+                {/* Header Row - Static */}
+                <View style={[styles.spendingTableVerticalRow, styles.spendingTableVerticalHeader, { backgroundColor: currentTheme.card, borderBottomColor: currentTheme.border }]}>
+                  <View style={styles.spendingVerticalMonthCell}>
+                    <Text style={[styles.spendingVerticalCellLabel, { color: currentTheme.text }]}>Month</Text>
+                  </View>
+                  <View style={styles.spendingVerticalValueCell}>
+                    <Text style={[styles.spendingVerticalCellLabel, { color: '#22C55E', fontWeight: '700' }]}>Income</Text>
+                  </View>
+                  <View style={styles.spendingVerticalValueCell}>
+                    <Text style={[styles.spendingVerticalCellLabel, { color: '#EF4444', fontWeight: '700' }]}>Expense</Text>
+                  </View>
+                  <View style={styles.spendingVerticalValueCell}>
+                    <Text style={[styles.spendingVerticalCellLabel, { color: currentTheme.text, fontWeight: '700' }]}>Net</Text>
+                  </View>
+                </View>
+
+                {/* Data Rows - One month per row */}
+                {[...monthsList].reverse().map((month, idx) => {
+                  const monthKey = month.key;
+                  const monthIncome = monthlyData.income[monthKey] || 0;
+                  const monthExpense = monthlyData.expense[monthKey] || 0;
+                  const monthNet = monthIncome - monthExpense;
+                  const isPositive = monthNet >= 0;
+
+                  return (
+                    <View 
+                      key={monthKey}
+                      style={[
+                        styles.spendingTableVerticalRow, 
+                        { 
+                          backgroundColor: currentTheme.card,
+                          borderBottomColor: currentTheme.border
+                        }
+                      ]}
+                    >
+                      <View style={styles.spendingVerticalMonthCell}>
+                        <Text style={[styles.spendingVerticalMonthName, { color: currentTheme.text }]}>
+                          {month.fullName}
+                        </Text>
+                        <Text style={[styles.spendingVerticalYear, { color: currentTheme.secondaryText }]}>
+                          {month.year}
+                        </Text>
+                      </View>
+                      <View style={styles.spendingVerticalValueCell}>
+                        <Text style={[styles.spendingVerticalValue, { color: '#22C55E' }]}>
+                          {monthIncome > 0 ? currencySymbol + (monthIncome / 1000).toFixed(1) + 'k' : '—'}
+                        </Text>
+                      </View>
+                      <View style={styles.spendingVerticalValueCell}>
+                        <Text style={[styles.spendingVerticalValue, { color: '#EF4444' }]}>
+                          {monthExpense > 0 ? currencySymbol + (monthExpense / 1000).toFixed(1) + 'k' : '—'}
+                        </Text>
+                      </View>
+                      <View style={styles.spendingVerticalValueCell}>
+                        <Text style={[styles.spendingVerticalValue, { color: isPositive ? '#22C55E' : '#EF4444' }]}>
+                          {isPositive ? '+' : ''}{currencySymbol}{(monthNet / 1000).toFixed(1)}k
+                        </Text>
+                      </View>
+                    </View>
+                  );
+                })}
+              </View>
             </ScrollView>
           </View>
         </View>
@@ -1999,6 +2189,10 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#111827',
     marginBottom: 2,
+  },
+  dayTransactionDate: {
+    fontSize: 12,
+    color: '#6B7280',
   },
   dayTransactionNotes: {
     fontSize: 11,
@@ -2511,6 +2705,10 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
+  headerButtonsGroup: {
+    flexDirection: 'row',
+    gap: 8,
+  },
   budgetButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -2924,4 +3122,179 @@ const styles = StyleSheet.create({
   },
   budgetBottomPadding: {
     height: 40,
-  },});
+  },
+  monthlyChartSection: {
+    marginTop: 24,
+    marginBottom: 16,
+  },
+  monthlyChartScroll: {
+    marginHorizontal: -16,
+    paddingHorizontal: 16,
+  },
+  monthlyChartContainer: {
+    flexDirection: 'row',
+    gap: 16,
+    paddingHorizontal: 0,
+  },
+  monthlyChartColumn: {
+    width: 56,
+    alignItems: 'center',
+  },
+  monthLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    marginBottom: 8,
+    textAlign: 'center',
+  },
+  monthlyChartBars: {
+    flexDirection: 'column',
+    alignItems: 'center',
+    height: 110,
+    justifyContent: 'flex-end',
+  },
+  barWrapper: {
+    alignItems: 'center',
+    width: '100%',
+  },
+  bar: {
+    width: 16,
+    borderRadius: 2,
+    minHeight: 4,
+  },
+  barLabel: {
+    fontSize: 9,
+    fontWeight: '500',
+    marginTop: 2,
+    textAlign: 'center',
+  },
+  chartLegend: {
+    flexDirection: 'row',
+    gap: 24,
+    justifyContent: 'center',
+    paddingVertical: 8,
+  },
+  legendItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  legendColor: {
+    width: 12,
+    height: 12,
+    borderRadius: 2,
+  },
+  legendText: {
+    fontSize: 12,
+    fontWeight: '500',
+  },
+  spendingTableScroll: {
+    flex: 1,
+  },
+  spendingTable: {
+    flexDirection: 'column',
+  },
+  spendingTableRow: {
+    flexDirection: 'row',
+    borderBottomWidth: 1,
+  },
+  spendingTableHeader: {
+    borderBottomWidth: 2,
+  },
+  spendingTableCell: {
+    width: 70,
+    paddingVertical: 12,
+    paddingHorizontal: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderRightWidth: 1,
+    borderBottomWidth: 1,
+  },
+  spendingTableLabelCell: {
+    width: 60,
+    minWidth: 60,
+  },
+  spendingTableMonthCell: {
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  spendingCellLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  spendingMonthHeader: {
+    fontSize: 10,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  spendingMonthSubHeader: {
+    fontSize: 8,
+    fontWeight: '500',
+    textAlign: 'center',
+    marginTop: 2,
+  },
+  spendingRowLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  spendingCellValue: {
+    fontSize: 10,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+  monthGroup: {
+    marginBottom: 16,
+  },
+  monthGroupHeader: {
+    fontSize: 12,
+    fontWeight: '700',
+    marginBottom: 8,
+    paddingHorizontal: 4,
+    paddingVertical: 4,
+  },
+  spendingTableVertical: {
+    flexDirection: 'column',
+  },
+  spendingTableVerticalRow: {
+    flexDirection: 'row',
+    borderBottomWidth: 1,
+    paddingVertical: 12,
+  },
+  spendingTableVerticalHeader: {
+    borderBottomWidth: 2,
+    paddingVertical: 14,
+  },
+  spendingVerticalMonthCell: {
+    flex: 1.2,
+    paddingHorizontal: 12,
+    justifyContent: 'center',
+  },
+  spendingVerticalValueCell: {
+    flex: 0.9,
+    paddingHorizontal: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  spendingVerticalCellLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  spendingVerticalMonthName: {
+    fontSize: 12,
+    fontWeight: '600',
+    textAlign: 'left',
+    marginBottom: 2,
+  },
+  spendingVerticalYear: {
+    fontSize: 10,
+    fontWeight: '400',
+    textAlign: 'left',
+  },
+  spendingVerticalValue: {
+    fontSize: 10,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+});

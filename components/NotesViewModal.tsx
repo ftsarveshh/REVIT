@@ -8,13 +8,14 @@ import {
   ScrollView,
   FlatList,
 } from 'react-native';
-import { X } from 'lucide-react-native';
+import { X, Edit } from 'lucide-react-native';
 import { useApp, THEME_CONFIG } from '@/providers/AppProvider';
 import { getMonthName } from '@/utilities/dateUtils';
 
 interface NotesViewModalProps {
   visible: boolean;
   onClose: () => void;
+  onEditNote?: (noteId: string, note: any) => void;
 }
 
 interface GroupedNote {
@@ -23,7 +24,7 @@ interface GroupedNote {
   notes: any[];
 }
 
-export default function NotesViewModal({ visible, onClose }: NotesViewModalProps) {
+export default function NotesViewModal({ visible, onClose, onEditNote }: NotesViewModalProps) {
   const { theme, getLast6MonthsNotes } = useApp();
   const currentTheme = THEME_CONFIG[theme];
 
@@ -119,12 +120,25 @@ export default function NotesViewModal({ visible, onClose }: NotesViewModalProps
               { backgroundColor: currentTheme.secondaryBackground, borderColor: currentTheme.border },
             ]}
           >
-            <Text style={[styles.noteHeading, { color: currentTheme.text }]}>
-              {note.heading}
-            </Text>
-            <Text style={[styles.noteContent, { color: currentTheme.secondaryText }]}>
-              {note.content}
-            </Text>
+            <View style={styles.noteCardContent}>
+              <View style={styles.noteTextContent}>
+                <Text style={[styles.noteHeading, { color: currentTheme.text }]}>
+                  {note.heading}
+                </Text>
+                <Text style={[styles.noteContent, { color: currentTheme.secondaryText }]}>
+                  {note.content}
+                </Text>
+              </View>
+              {onEditNote && (
+                <TouchableOpacity
+                  style={styles.noteEditButton}
+                  onPress={() => onEditNote(note.id, note)}
+                  activeOpacity={0.7}
+                >
+                  <Edit color={currentTheme.accent} size={18} strokeWidth={2} />
+                </TouchableOpacity>
+              )}
+            </View>
           </View>
         ))}
       </View>
@@ -155,12 +169,25 @@ export default function NotesViewModal({ visible, onClose }: NotesViewModalProps
                     },
                   ]}
                 >
-                  <Text style={[styles.noteHeading, { color: currentTheme.text }]}>
-                    {note.heading}
-                  </Text>
-                  <Text style={[styles.noteContent, { color: currentTheme.secondaryText }]}>
-                    {note.content}
-                  </Text>
+                  <View style={styles.noteCardContent}>
+                    <View style={styles.noteTextContent}>
+                      <Text style={[styles.noteHeading, { color: currentTheme.text }]}>
+                        {note.heading}
+                      </Text>
+                      <Text style={[styles.noteContent, { color: currentTheme.secondaryText }]}>
+                        {note.content}
+                      </Text>
+                    </View>
+                    {onEditNote && (
+                      <TouchableOpacity
+                        style={styles.noteEditButton}
+                        onPress={() => onEditNote(note.id, note)}
+                        activeOpacity={0.7}
+                      >
+                        <Edit color={currentTheme.accent} size={18} strokeWidth={2} />
+                      </TouchableOpacity>
+                    )}
+                  </View>
                 </View>
               ))}
             </View>
@@ -172,11 +199,18 @@ export default function NotesViewModal({ visible, onClose }: NotesViewModalProps
 
   return (
     <Modal visible={visible} transparent animationType="slide">
-      <View style={[styles.overlay, { backgroundColor: 'rgba(0, 0, 0, 0.5)' }]}>
+      <View style={[styles.overlay, { backgroundColor: 'rgba(0, 0, 0, 0.6)' }]}>
         <View
           style={[
             styles.modalContent,
-            { backgroundColor: currentTheme.background, borderColor: currentTheme.border },
+            { 
+              backgroundColor: currentTheme.background, 
+              borderColor: currentTheme.border,
+              height: '100%',
+              borderRadius: 0,
+              marginHorizontal: 0,
+              marginVertical: 0,
+            },
           ]}
         >
           {/* Header */}
@@ -220,85 +254,116 @@ export default function NotesViewModal({ visible, onClose }: NotesViewModalProps
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    justifyContent: 'flex-end',
+    justifyContent: 'flex-start',
+    alignItems: 'stretch',
   },
   modalContent: {
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    borderTopWidth: 1,
-    paddingBottom: 20,
-    maxHeight: '90%',
+    borderTopLeftRadius: 0,
+    borderTopRightRadius: 0,
+    borderBottomLeftRadius: 0,
+    borderBottomRightRadius: 0,
+    borderTopWidth: 0,
+    paddingBottom: 0,
+    flex: 1,
+    display: 'flex',
   },
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 16,
+    paddingHorizontal: 20,
+    paddingVertical: 18,
     borderBottomWidth: 1,
   },
   modalTitle: {
-    fontSize: 20,
-    fontWeight: '700',
+    fontSize: 22,
+    fontWeight: '800',
+    letterSpacing: 0.5,
   },
   notesContainer: {
     flex: 1,
   },
   notesContent: {
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingHorizontal: 18,
+    paddingVertical: 16,
   },
   monthGroupSection: {
-    marginBottom: 20,
+    marginBottom: 24,
   },
   monthName: {
-    fontSize: 16,
-    fontWeight: '700',
-    marginBottom: 12,
+    fontSize: 18,
+    fontWeight: '800',
+    marginBottom: 14,
+    letterSpacing: 0.3,
   },
   dateGroupSection: {
-    marginBottom: 12,
+    marginBottom: 16,
   },
   dateHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 8,
+    marginBottom: 10,
+    paddingHorizontal: 2,
   },
   dateText: {
-    fontSize: 14,
-    fontWeight: '600',
+    fontSize: 15,
+    fontWeight: '700',
   },
   lastEditedText: {
-    fontSize: 11,
+    fontSize: 12,
     fontStyle: 'italic',
+    opacity: 0.7,
   },
   notesListForDate: {
-    gap: 8,
+    gap: 10,
   },
   noteCard: {
-    borderRadius: 8,
-    padding: 12,
+    borderRadius: 14,
+    padding: 14,
     marginBottom: 8,
     borderWidth: 1,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+    elevation: 2,
   },
   noteHeading: {
-    fontSize: 14,
-    fontWeight: '600',
-    marginBottom: 6,
+    fontSize: 15,
+    fontWeight: '700',
+    marginBottom: 8,
+    letterSpacing: 0.2,
   },
   noteContent: {
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 13.5,
+    lineHeight: 20,
+    letterSpacing: 0.2,
+  },
+  noteCardContent: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    gap: 10,
+  },
+  noteTextContent: {
+    flex: 1,
+    paddingRight: 4,
+  },
+  noteEditButton: {
+    padding: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   emptyState: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingVertical: 40,
+    paddingVertical: 60,
   },
   emptyStateText: {
-    fontSize: 14,
+    fontSize: 15,
     textAlign: 'center',
+    fontWeight: '500',
   },
 });

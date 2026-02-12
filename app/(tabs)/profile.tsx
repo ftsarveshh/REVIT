@@ -31,7 +31,7 @@ export default function ProfileScreen() {
     setHabitGridShape,
   } = useApp();
   
-  const { showAlert, showSuccess, showError, showInfo } = useAlert();
+  const { showAlert, showSuccess, showError, showInfo, showConfirm } = useAlert();
   
   const currentTheme = THEME_CONFIG[theme];
   
