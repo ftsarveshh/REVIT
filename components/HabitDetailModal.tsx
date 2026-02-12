@@ -31,10 +31,10 @@ interface HabitDetailModalProps {
   onDelete?: (habitId: string) => void;
 }
 
-const { width: screenWidth, height: screenHeight } = Dimensions.get('window');
+const { height: screenHeight } = Dimensions.get('window');
 
 // CompressedHeatmapGrid: 26 columns × 7 rows (2-week per column, 4 months)
-const CompressedHeatmapGrid = React.memo(({ habitId, habitLogsMap, habitColor }: any) => {
+const CompressedHeatmapGrid = React.memo(function CompressedHeatmapGrid({ habitId, habitLogsMap, habitColor }: any) {
   const today = new Date();
   const todayDate = getTodayDate();
   
@@ -98,7 +98,7 @@ const CompressedHeatmapGrid = React.memo(({ habitId, habitLogsMap, habitColor }:
 });
 
 // CompactCalendarGrid: 6-week calendar fitting in fixed space
-const CompactCalendarGrid = React.memo(({ year, month, habitId, habitLogsMap, habitColor, onDayPress }: any) => {
+const CompactCalendarGrid = React.memo(function CompactCalendarGrid({ year, month, habitId, habitLogsMap, habitColor, onDayPress }: any) {
   // month is 1-12, convert to 0-11 for getDaysInMonth
   const daysInMonth = getDaysInMonth(month - 1, year);
   const firstDay = new Date(year, month - 1, 1).getDay(); // 0 = Sunday, 6 = Saturday
@@ -156,7 +156,7 @@ const CompactCalendarGrid = React.memo(({ year, month, habitId, habitLogsMap, ha
 });
 
 // Main HabitDetailModal - Non-scrollable fixed layout
-const HabitDetailModal = React.memo(({ visible, habit, habitLogsMap, theme, onClose, onDayPress, onEdit, onDelete }: HabitDetailModalProps) => {
+const HabitDetailModal = React.memo(function HabitDetailModal({ visible, habit, habitLogsMap, theme, onClose, onDayPress, onEdit, onDelete }: HabitDetailModalProps) {
   const { showConfirm } = useAlert();
   const [showMenu, setShowMenu] = useState(false);
   const today = new Date();
@@ -215,8 +215,9 @@ const HabitDetailModal = React.memo(({ visible, habit, habitLogsMap, theme, onCl
 
   useEffect(() => {
     if (visible) {
-      setDisplayedYear(today.getFullYear());
-      setDisplayedMonth(today.getMonth() + 1);
+      const currentDate = new Date();
+      setDisplayedYear(currentDate.getFullYear());
+      setDisplayedMonth(currentDate.getMonth() + 1);
     }
   }, [visible]);
 
@@ -240,14 +241,7 @@ const HabitDetailModal = React.memo(({ visible, habit, habitLogsMap, theme, onCl
                   <Text style={styles.headerDescription}>No Description</Text>
                 </View>
               </View>
-              <View style={styles.headerActions}>
-                <TouchableOpacity onPress={() => setShowMenu(true)} style={[styles.menuBtn, { backgroundColor: '#1f1f22' }]} activeOpacity={0.7}>
-                  <MaterialIcons name="more-vert" size={24} color="#fff" />
-                </TouchableOpacity>
-                <TouchableOpacity onPress={onClose} style={[styles.closeBtn, { backgroundColor: '#1f1f22' }]} activeOpacity={0.7}>
-                  <X size={20} color="#fff" strokeWidth={2} />
-                </TouchableOpacity>
-              </View>
+              {/* Edit/Close icons moved to content area - see calendarSection */}
             </View>
 
             {/* CONTENT AREA - Scrollable to show all calendar dates */}
@@ -271,8 +265,17 @@ const HabitDetailModal = React.memo(({ visible, habit, habitLogsMap, theme, onCl
               {/* DIVIDER */}
               <View style={styles.divider} />
 
-              {/* CALENDAR */}
+              {/* CALENDAR with repositioned icons */}
               <View style={styles.calendarSection}>
+                {/* Edit/Close icons repositioned here - right-aligned above weekday row */}
+                <View style={styles.calendarHeaderActions}>
+                  <TouchableOpacity onPress={() => setShowMenu(true)} style={[styles.menuBtn, { backgroundColor: '#1f1f22' }]} activeOpacity={0.7}>
+                    <MaterialIcons name="edit" size={24} color="#fff" />
+                  </TouchableOpacity>
+                  <TouchableOpacity onPress={onClose} style={[styles.closeBtn, { backgroundColor: '#1f1f22' }]} activeOpacity={0.7}>
+                    <X size={20} color="#fff" strokeWidth={2} />
+                  </TouchableOpacity>
+                </View>
                 <CompactCalendarGrid year={displayedYear} month={displayedMonth} habitId={habit.id} habitLogsMap={habitLogsMap} habitColor={habit.color} onDayPress={onDayPress} />
               </View>
             </ScrollView>
@@ -322,7 +325,7 @@ const HabitDetailModal = React.memo(({ visible, habit, habitLogsMap, theme, onCl
               activeOpacity={0.7}
             >
               <MaterialIcons name="edit" size={20} color={theme.accent} />
-              <Text style={[styles.menuItemText, { color: theme.text }]}>Edit Habit</Text>
+              <Text style={[styles.menuItemText, { color: theme.text }]}>Edit</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.menuItem}
@@ -380,6 +383,8 @@ const styles = StyleSheet.create({
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   closeBtn: { width: 32, height: 32, borderRadius: 8, justifyContent: 'center', alignItems: 'center', flexShrink: 0 },
   menuBtn: { width: 32, height: 32, borderRadius: 8, justifyContent: 'center', alignItems: 'center', flexShrink: 0 },
+  // Repositioned icons container above calendar weekday row
+  calendarHeaderActions: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 8, marginBottom: 8, paddingHorizontal: 4 },
 
   // HEATMAP
   heatmapSection: { marginBottom: 8, flexShrink: 0 },

@@ -13,6 +13,7 @@ import {
   getCurrentMonth,
   MonthNavigationState,
   clampMonth,
+  getMonthGrid,
 } from '@/utilities/monthNavigationUtils';
 import { getMonthCacheManager, getPreloadQueue } from '@/utilities/monthCacheManager';
 
@@ -163,31 +164,30 @@ const HabitCardTile = React.memo(({ habit, habitLogsMap, theme, onDayPress, onPr
     return getDatesInMonth(displayedMonth);
   }, [displayedMonth]);
 
-  // Build grid data for displayed month
+  // Build grid data for displayed month with proper week/weekday structure
   const miniGrid = useMemo(() => {
-    // Get the last 35 days, but starting from the selected month if possible
-    const dates: string[] = [];
-    const currentMonthDates = getDatesInMonth(displayedMonth);
-
-    if (currentMonthDates.length >= MINI_GRID_DAYS) {
-      // Month has enough days, take the last 35
-      dates.push(...currentMonthDates.slice(-MINI_GRID_DAYS));
-    } else {
-      // Month has fewer than 35 days, pad with previous month
-      const neededDays = MINI_GRID_DAYS - currentMonthDates.length;
-      const [yearStr, monthStr] = displayedMonth.split('-').map(Number);
-      const prevDate = new Date(yearStr, monthStr - 2, 1); // Previous month
-      const prevYear = prevDate.getFullYear();
-      const prevMonth = String(prevDate.getMonth() + 1).padStart(2, '0');
-      const prevMonthStr = `${prevYear}-${prevMonth}`;
-      const prevMonthDates = getDatesInMonth(prevMonthStr);
-
-      // Take the last `neededDays` from previous month
-      dates.push(...prevMonthDates.slice(-neededDays));
-      dates.push(...currentMonthDates);
+    // Get the properly structured month grid (weeks × weekdays)
+    const monthGrid = getMonthGrid(displayedMonth);
+    
+    // Flatten to 1D array for easier mapping to completion data
+    const flatCells = monthGrid.flat();
+    
+    // Pad to exactly MINI_GRID_DAYS cells to maintain consistent grid
+    while (flatCells.length < MINI_GRID_DAYS) {
+      flatCells.push({ date: null, isCurrentMonth: false });
     }
-
-    return dates.map((dateStr) => {
+    
+    return flatCells.slice(0, MINI_GRID_DAYS).map((gridCell) => {
+      const dateStr = gridCell.date;
+      if (!dateStr) {
+        // Empty cell (leading/trailing padding)
+        return {
+          date: null,
+          completed: false,
+          isToday: false,
+        };
+      }
+      
       const log = habitLogsMap.get(`${habit.id}|${dateStr}`);
       return {
         date: dateStr,
@@ -295,16 +295,20 @@ const HabitCardTile = React.memo(({ habit, habitLogsMap, theme, onDayPress, onPr
           >
             {gridMatrix.map((row, rowIdx) => (
               <View key={rowIdx} style={styles.miniGridRow}>
-                {row.map((cell) => (
-                  <CompletionCell
-                    key={cell.date}
-                    completed={cell.completed}
-                    isToday={cell.isToday}
-                    size={MINI_CELL_SIZE}
-                    color={habit.color}
-                    style={{ margin: CELL_MARGIN }}
-                    shape={gridShape}
-                  />
+                {row.map((cell, colIdx) => (
+                  cell.date ? (
+                    <CompletionCell
+                      key={cell.date}
+                      completed={cell.completed}
+                      isToday={cell.isToday}
+                      size={MINI_CELL_SIZE}
+                      color={habit.color}
+                      style={{ margin: CELL_MARGIN }}
+                      shape={gridShape}
+                    />
+                  ) : (
+                    <View key={`empty-${rowIdx}-${colIdx}`} style={{ width: MINI_CELL_SIZE + CELL_MARGIN * 2, height: MINI_CELL_SIZE + CELL_MARGIN * 2 }} />
+                  )
                 ))}
               </View>
             ))}

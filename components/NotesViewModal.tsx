@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState, useCallback, useEffect } from 'react';
 import {
   View,
   Text,
@@ -7,6 +7,8 @@ import {
   TouchableOpacity,
   ScrollView,
   FlatList,
+  TextInput,
+  BackHandler,
 } from 'react-native';
 import { X, Edit } from 'lucide-react-native';
 import { useApp, THEME_CONFIG } from '@/providers/AppProvider';
@@ -25,8 +27,13 @@ interface GroupedNote {
 }
 
 export default function NotesViewModal({ visible, onClose, onEditNote }: NotesViewModalProps) {
-  const { theme, getLast6MonthsNotes } = useApp();
+  const { theme, getLast6MonthsNotes, updateNote } = useApp();
   const currentTheme = THEME_CONFIG[theme];
+
+  // State for inline editing
+  const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
+  const [editingHeading, setEditingHeading] = useState('');
+  const [editingContent, setEditingContent] = useState('');
 
   const last6MonthsNotes = getLast6MonthsNotes();
 
@@ -71,7 +78,6 @@ export default function NotesViewModal({ visible, onClose, onEditNote }: NotesVi
     groupedNotes.forEach((item) => {
       const date = new Date(item.date);
       const monthKey = `${date.getFullYear()}-${date.getMonth()}`;
-      const monthName = getMonthName(date.getMonth());
 
       if (!months[monthKey]) {
         months[monthKey] = [];
@@ -93,57 +99,50 @@ export default function NotesViewModal({ visible, onClose, onEditNote }: NotesVi
       });
   }, [groupedNotes]);
 
-  const renderNoteItem = ({ item }: { item: any }) => (
-    <View
-      key={item.id}
-      style={[styles.noteCard, { backgroundColor: currentTheme.secondaryBackground, borderColor: currentTheme.border }]}
-    >
-      <Text style={[styles.noteHeading, { color: currentTheme.text }]}>{item.heading}</Text>
-      <Text style={[styles.noteContent, { color: currentTheme.secondaryText }]}>{item.content}</Text>
-    </View>
-  );
+  // Handle inline edit start
+  const handleStartEdit = useCallback((noteId: string, note: any) => {
+    setEditingNoteId(noteId);
+    setEditingHeading(note.heading);
+    setEditingContent(note.content);
+  }, []);
 
-  const renderDateGroup = ({ item }: { item: GroupedNote }) => (
-    <View key={item.date} style={styles.dateGroupSection}>
-      <View style={styles.dateHeader}>
-        <Text style={[styles.dateText, { color: currentTheme.text }]}>{item.date}</Text>
-        <Text style={[styles.lastEditedText, { color: currentTheme.secondaryText }]}>
-          Last edited: {item.lastEdited}
-        </Text>
-      </View>
-      <View style={styles.notesListForDate}>
-        {item.notes.map((note) => (
-          <View
-            key={note.id}
-            style={[
-              styles.noteCard,
-              { backgroundColor: currentTheme.secondaryBackground, borderColor: currentTheme.border },
-            ]}
-          >
-            <View style={styles.noteCardContent}>
-              <View style={styles.noteTextContent}>
-                <Text style={[styles.noteHeading, { color: currentTheme.text }]}>
-                  {note.heading}
-                </Text>
-                <Text style={[styles.noteContent, { color: currentTheme.secondaryText }]}>
-                  {note.content}
-                </Text>
-              </View>
-              {onEditNote && (
-                <TouchableOpacity
-                  style={styles.noteEditButton}
-                  onPress={() => onEditNote(note.id, note)}
-                  activeOpacity={0.7}
-                >
-                  <Edit color={currentTheme.accent} size={18} strokeWidth={2} />
-                </TouchableOpacity>
-              )}
-            </View>
-          </View>
-        ))}
-      </View>
-    </View>
-  );
+  // Handle inline edit cancel
+  const handleCancelEdit = useCallback(() => {
+    setEditingNoteId(null);
+    setEditingHeading('');
+    setEditingContent('');
+  }, []);
+
+  // Handle inline edit save
+  const handleSaveEdit = useCallback(async () => {
+    if (editingNoteId && editingHeading.trim() && editingContent.trim()) {
+      try {
+        await updateNote(editingNoteId, {
+          heading: editingHeading,
+          content: editingContent,
+        });
+        setEditingNoteId(null);
+        setEditingHeading('');
+        setEditingContent('');
+      } catch (error) {
+        console.error('Failed to update note:', error);
+      }
+    }
+  }, [editingNoteId, editingHeading, editingContent, updateNote]);
+
+  // Handle Android hardware back button to exit edit mode
+  useEffect(() => {
+    const backHandler = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (editingNoteId) {
+        // Exit edit mode when back is pressed during editing
+        handleCancelEdit();
+        return true; // Prevent default back behavior
+      }
+      return false; // Allow default back behavior
+    });
+
+    return () => backHandler.remove();
+  }, [editingNoteId, handleCancelEdit]);
 
   const renderMonthGroup = ({ item }: { item: any }) => (
     <View key={item.monthKey} style={styles.monthGroupSection}>
@@ -169,25 +168,77 @@ export default function NotesViewModal({ visible, onClose, onEditNote }: NotesVi
                     },
                   ]}
                 >
-                  <View style={styles.noteCardContent}>
-                    <View style={styles.noteTextContent}>
-                      <Text style={[styles.noteHeading, { color: currentTheme.text }]}>
-                        {note.heading}
-                      </Text>
-                      <Text style={[styles.noteContent, { color: currentTheme.secondaryText }]}>
-                        {note.content}
-                      </Text>
+                  {editingNoteId === note.id ? (
+                    // Inline editing mode
+                    <View style={styles.editingModeContainer}>
+                      <TextInput
+                        style={[
+                          styles.editingHeadingInput,
+                          {
+                            color: currentTheme.text,
+                            borderColor: currentTheme.accent,
+                            backgroundColor: currentTheme.card,
+                          },
+                        ]}
+                        placeholder="Heading"
+                        placeholderTextColor={currentTheme.secondaryText}
+                        value={editingHeading}
+                        onChangeText={setEditingHeading}
+                        maxLength={25}
+                      />
+                      <TextInput
+                        style={[
+                          styles.editingContentInput,
+                          {
+                            color: currentTheme.text,
+                            borderColor: currentTheme.accent,
+                            backgroundColor: currentTheme.card,
+                          },
+                        ]}
+                        placeholder="Content"
+                        placeholderTextColor={currentTheme.secondaryText}
+                        value={editingContent}
+                        onChangeText={setEditingContent}
+                        maxLength={200}
+                        multiline
+                      />
+                      <View style={styles.editingButtonsRow}>
+                        <TouchableOpacity
+                          style={[styles.editingButton, { backgroundColor: currentTheme.accent }]}
+                          onPress={handleSaveEdit}
+                          activeOpacity={0.7}
+                        >
+                          <Text style={[styles.editingButtonText, { color: '#fff' }]}>Save</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={[styles.editingButton, { backgroundColor: currentTheme.border }]}
+                          onPress={handleCancelEdit}
+                          activeOpacity={0.7}
+                        >
+                          <Text style={[styles.editingButtonText, { color: currentTheme.secondaryText }]}>Cancel</Text>
+                        </TouchableOpacity>
+                      </View>
                     </View>
-                    {onEditNote && (
+                  ) : (
+                    // Normal display mode
+                    <View style={styles.noteCardContent}>
+                      <View style={styles.noteTextContent}>
+                        <Text style={[styles.noteHeading, { color: currentTheme.text }]}>
+                          {note.heading}
+                        </Text>
+                        <Text style={[styles.noteContent, { color: currentTheme.secondaryText }]}>
+                          {note.content}
+                        </Text>
+                      </View>
                       <TouchableOpacity
                         style={styles.noteEditButton}
-                        onPress={() => onEditNote(note.id, note)}
+                        onPress={() => handleStartEdit(note.id, note)}
                         activeOpacity={0.7}
                       >
                         <Edit color={currentTheme.accent} size={18} strokeWidth={2} />
                       </TouchableOpacity>
-                    )}
-                  </View>
+                    </View>
+                  )}
                 </View>
               ))}
             </View>
@@ -365,5 +416,43 @@ const styles = StyleSheet.create({
     fontSize: 15,
     textAlign: 'center',
     fontWeight: '500',
+  },
+  // Inline Editing Styles
+  editingModeContainer: {
+    gap: 12,
+  },
+  editingHeadingInput: {
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 14,
+    fontWeight: '600',
+    borderWidth: 1.5,
+  },
+  editingContentInput: {
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 13,
+    borderWidth: 1.5,
+    minHeight: 80,
+    textAlignVertical: 'top',
+  },
+  editingButtonsRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 6,
+  },
+  editingButton: {
+    flex: 1,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  editingButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
   },
 });

@@ -63,6 +63,7 @@ export default function SleepTrackerCard({
   const [wakeTime, setWakeTime] = useState('07:00');
   const [quality, setQuality] = useState('4');
   const [notes, setNotes] = useState('');
+  const [show30DaysModal, setShow30DaysModal] = useState(false);
   const [notification, setNotification] = useState<{
     visible: boolean;
     message: string;
@@ -147,6 +148,19 @@ export default function SleepTrackerCard({
     }
     
     return days;
+  }, [sleepSessions]);
+
+  // Get last 30 days sleep data for history
+  const last30Days = useMemo(() => {
+    const today = new Date();
+    const thirtyDaysAgo = new Date(today.getTime() - 30 * 24 * 60 * 60 * 1000);
+    
+    return sleepSessions
+      .filter(s => {
+        const sessionDate = new Date(s.date);
+        return sessionDate >= thirtyDaysAgo && sessionDate <= today;
+      })
+      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
   }, [sleepSessions]);
 
   const calculateDuration = (bedTime: string, wakeTime: string): number => {
@@ -306,7 +320,15 @@ export default function SleepTrackerCard({
 
       {/* Mini Chart - Last 7 Days */}
       <View style={styles.chartSection}>
-        <Text style={[styles.chartTitle, { color: currentTheme.text }]}>Last 7 Days (Tap to edit)</Text>
+        <View style={styles.chartHeader}>
+          <Text style={[styles.chartTitle, { color: currentTheme.text }]}>Last 7 Days (Tap to edit)</Text>
+          <TouchableOpacity
+            style={[styles.last30DaysButton, { backgroundColor: currentTheme.secondaryBackground, borderColor: currentTheme.border }]}
+            onPress={() => setShow30DaysModal(true)}
+          >
+            <Text style={[styles.last30DaysButtonText, { color: currentTheme.text }]}>Last 30 Days</Text>
+          </TouchableOpacity>
+        </View>
         <View style={styles.miniChart}>
           {last7Days.map((day, idx) => {
             const today = new Date();
@@ -552,6 +574,71 @@ export default function SleepTrackerCard({
         </View>
       </Modal>
 
+      {/* Modal for Last 30 Days Sleep History */}
+      <Modal visible={show30DaysModal} animationType="slide" transparent>
+        <View style={[styles.modalOverlay, { backgroundColor: 'rgba(0,0,0,0.5)' }]}>
+          <View style={[styles.historyModalContent, { backgroundColor: currentTheme.card }]}>
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: currentTheme.text }]}>Last 30 Days Sleep History</Text>
+              <TouchableOpacity onPress={() => setShow30DaysModal(false)}>
+                <X size={24} color={currentTheme.text} />
+              </TouchableOpacity>
+            </View>
+
+            {last30Days.length > 0 ? (
+              <ScrollView style={styles.historyList}>
+                {last30Days.map((session, idx) => (
+                  <View
+                    key={session.id}
+                    style={[
+                      styles.historyItem,
+                      {
+                        backgroundColor: currentTheme.secondaryBackground,
+                        borderColor: currentTheme.border,
+                      },
+                      idx !== last30Days.length - 1 && { marginBottom: 8 },
+                    ]}
+                  >
+                    <View style={styles.historyItemLeft}>
+                      <Text style={[styles.historyDate, { color: currentTheme.text }]}>
+                        {new Date(session.date).toLocaleDateString('en-US', {
+                          month: 'short',
+                          day: 'numeric',
+                          weekday: 'short',
+                        })}
+                      </Text>
+                      <View style={styles.historyDetails}>
+                        <Text style={[styles.historyDetailText, { color: currentTheme.secondaryText }]}>
+                          {session.bedTime} - {session.wakeTime}
+                        </Text>
+                        <Text style={[styles.historyDetailText, { color: currentTheme.secondaryText }]}>
+                          {(session.duration / 60).toFixed(1)}h
+                        </Text>
+                      </View>
+                    </View>
+                    <View
+                      style={[
+                        styles.qualityBadge,
+                        { backgroundColor: getQualityColor(session.quality) },
+                      ]}
+                    >
+                      <Text style={styles.qualityBadgeText}>{session.quality}</Text>
+                    </View>
+                  </View>
+                ))}
+              </ScrollView>
+            ) : (
+              <View style={styles.emptyState}>
+                <Moon size={48} color={currentTheme.secondaryText} />
+                <Text style={[styles.emptyStateText, { color: currentTheme.secondaryText }]}>
+                  No sleep data for the last 30 days
+                </Text>
+              </View>
+            )}
+          </View>
+        </View>
+      </Modal>
+
       <ThemedNotification
         visible={notification.visible}
         message={notification.message}
@@ -624,10 +711,25 @@ const styles = StyleSheet.create({
   chartSection: {
     marginBottom: 16,
   },
+  chartHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
   chartTitle: {
     fontSize: 13,
     fontWeight: '600',
-    marginBottom: 12,
+  },
+  last30DaysButton: {
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderWidth: 1,
+  },
+  last30DaysButtonText: {
+    fontSize: 11,
+    fontWeight: '600',
   },
   miniChart: {
     flexDirection: 'row',
@@ -814,5 +916,62 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
     color: '#FFF',
+  },
+  historyModalContent: {
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    maxHeight: '90%',
+  },
+  historyList: {
+    marginBottom: 12,
+    paddingRight: 4,
+  },
+  historyItem: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    borderRadius: 12,
+    padding: 12,
+    borderWidth: 1,
+  },
+  historyItemLeft: {
+    flex: 1,
+  },
+  historyDate: {
+    fontSize: 13,
+    fontWeight: '600',
+    marginBottom: 6,
+  },
+  historyDetails: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  historyDetailText: {
+    fontSize: 12,
+  },
+  qualityBadge: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  qualityBadgeText: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#FFF',
+  },
+  emptyState: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    minHeight: 200,
+  },
+  emptyStateText: {
+    fontSize: 14,
+    marginTop: 12,
+    textAlign: 'center',
   },
 });

@@ -1,12 +1,10 @@
-import React, { useRef, useCallback, useState } from 'react';
+import React, { useRef, useCallback } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   Animated,
   TouchableOpacity,
-  useWindowDimensions,
-  Modal,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -25,8 +23,6 @@ interface DraggableHabitCardProps {
   theme: typeof THEME_CONFIG['dark'];
 }
 
-const CARD_HEIGHT = 95;
-
 const DraggableHabitCard = React.memo(function DraggableHabitCard({
   habit,
   index,
@@ -42,7 +38,6 @@ const DraggableHabitCard = React.memo(function DraggableHabitCard({
   // Simple press animations
   const upButtonScale = useRef(new Animated.Value(1)).current;
   const downButtonScale = useRef(new Animated.Value(1)).current;
-  const [showMenu, setShowMenu] = useState(false);
 
   // Check if buttons should be disabled
   const canMoveUp = index > 0;
@@ -98,26 +93,6 @@ const DraggableHabitCard = React.memo(function DraggableHabitCard({
     }
   }, [index, canMoveDown, onMoveDown, downButtonScale]);
 
-  const handleMenuEdit = useCallback(() => {
-    setShowMenu(false);
-    if (onEdit) {
-      onEdit(habit);
-    }
-  }, [habit, onEdit]);
-
-  const handleMenuDelete = useCallback(() => {
-    setShowMenu(false);
-    showConfirm(
-      'Delete Habit',
-      `Are you sure you want to delete "${habit.title}"? This action cannot be undone.`,
-      () => {
-        if (onDelete) {
-          onDelete(habit.id);
-        }
-      }
-    );
-  }, [habit, onDelete, showConfirm]);
-
   return (
     <View style={styles.container}>
       <View
@@ -144,7 +119,7 @@ const DraggableHabitCard = React.memo(function DraggableHabitCard({
             />
           </View>
 
-        {/* Color Badge */}
+        {/* Color Badge with Icon */}
         <View
           style={[
             styles.colorBadge,
@@ -154,9 +129,20 @@ const DraggableHabitCard = React.memo(function DraggableHabitCard({
               shadowOffset: { width: 0, height: 2 },
               shadowOpacity: 0.2,
               shadowRadius: 3,
+              justifyContent: 'center',
+              alignItems: 'center',
             },
           ]}
-        />
+        >
+          {/* Icon inside color badge - MODIFIED: moved here and changed to white */}
+          {habit.icon && (
+            <MaterialIcons
+              name={habit.icon as any}
+              size={16}
+              color="#FFFFFF"
+            />
+          )}
+        </View>
 
         {/* Content Section */}
         <View style={styles.content}>
@@ -198,26 +184,6 @@ const DraggableHabitCard = React.memo(function DraggableHabitCard({
             {habit.title}
           </Text>
         </View>
-
-        {/* Icon Badge */}
-        {habit.icon && (
-          <View
-            style={[
-              styles.iconBadge,
-              {
-                backgroundColor: habit.color + '20',
-                borderColor: habit.color + '40',
-                borderWidth: 1.5,
-              },
-            ]}
-          >
-            <MaterialIcons
-              name={habit.icon as any}
-              size={16}
-              color={habit.color}
-            />
-          </View>
-        )}
 
         {/* UP/DOWN Arrow Buttons */}
         <View style={styles.buttonContainer}>
@@ -277,62 +243,9 @@ const DraggableHabitCard = React.memo(function DraggableHabitCard({
             </TouchableOpacity>
           </Animated.View>
         </View>
-
-        {/* Menu Button (Three Dots) */}
-        <TouchableOpacity
-          style={[
-            styles.menuButton,
-            {
-              backgroundColor: habit.color + '20',
-              borderColor: habit.color + '40',
-              borderWidth: 1,
-            },
-          ]}
-          onPress={() => setShowMenu(true)}
-          activeOpacity={0.7}
-        >
-          <MaterialIcons name="more-vert" size={20} color={habit.color} />
-        </TouchableOpacity>
       </View>
 
-      {/* Menu Modal */}
-      <Modal
-        visible={showMenu}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowMenu(false)}
-      >
-        <TouchableOpacity
-          style={styles.menuModalOverlay}
-          activeOpacity={1}
-          onPress={() => setShowMenu(false)}
-        >
-          <View
-            style={[
-              styles.menuModalContent,
-              { backgroundColor: theme.secondaryBackground, borderColor: theme.border },
-            ]}
-            onStartShouldSetResponder={() => true}
-          >
-            <TouchableOpacity
-              style={[styles.menuModalItem, { borderBottomColor: theme.border }]}
-              onPress={handleMenuEdit}
-              activeOpacity={0.7}
-            >
-              <MaterialIcons name="edit" size={20} color={theme.accent} />
-              <Text style={[styles.menuModalItemText, { color: theme.text }]}>Edit Habit</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.menuModalItem}
-              onPress={handleMenuDelete}
-              activeOpacity={0.7}
-            >
-              <MaterialIcons name="delete" size={20} color="#FF6B6B" />
-              <Text style={[styles.menuModalItemText, { color: '#FF6B6B' }]}>Remove Habit</Text>
-            </TouchableOpacity>
-          </View>
-        </TouchableOpacity>
-      </Modal>
+      
     </View>
   );
 }, (prevProps, nextProps) => {
@@ -406,17 +319,6 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     letterSpacing: 0.3,
   },
-  iconBadge: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-  },
   buttonContainer: {
     flexDirection: 'column',
     gap: 4,
@@ -432,45 +334,6 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     justifyContent: 'center',
     alignItems: 'center',
-  },
-  menuButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginLeft: 8,
-  },
-  menuModalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    justifyContent: 'flex-start',
-    alignItems: 'flex-end',
-    paddingRight: 16,
-    paddingTop: 60,
-  },
-  menuModalContent: {
-    borderRadius: 12,
-    borderWidth: 1,
-    overflow: 'hidden',
-    minWidth: 160,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 6,
-    elevation: 8,
-  },
-  menuModalItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderBottomWidth: 1,
-  },
-  menuModalItemText: {
-    fontSize: 14,
-    fontWeight: '500',
-    marginLeft: 12,
   },
 });
 

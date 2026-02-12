@@ -1,6 +1,6 @@
 
-import React, { useEffect, useMemo, useState, useRef, useCallback, useLayoutEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, PanResponder, Animated, Modal } from 'react-native';
+import React, { useMemo, useState, useRef, useCallback, useLayoutEffect } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, PanResponder, Modal } from 'react-native';
 import CompletionCell from './CompletionCell';
 import { THEME_CONFIG, Habit } from '@/providers/AppProvider';
 import { useAlert } from '@/providers/AlertProvider';
@@ -84,35 +84,43 @@ const HabitCardList = React.memo(function HabitCardList({ habit, habitLogsMap, t
     })
   ).current;
 
-  // Get last 364 days for full-year grid - OPTIMIZED WITH EFFICIENT MEMOIZATION
-  const grid = useMemo(() => {
-    const today = new Date();
-    const result = [];
-    
-    // Direct array creation without intermediate map
-    for (let idx = 0; idx < GRID_DAYS; idx++) {
-      const date = new Date(today);
-      date.setDate(date.getDate() - (GRID_DAYS - 1 - idx));
-      const dateStr = date.toISOString().split('T')[0];
-      const log = habitLogsMap.get(`${habit.id}|${dateStr}`);
-      result.push({
-        date: dateStr,
-        completed: !!log?.completed,
-        isToday: dateStr === today.toISOString().split('T')[0],
-      });
-    }
-    return result;
-  }, [habit.id, habitLogsMap]);
-
-  // Arrange grid into 7 rows × 52 columns - OPTIMIZED
+  // Build grid with structured weekly layout (Mon-Sun rows, week columns)
+  // Keys: today's weekday determines row position; weeks go left (old) to right (new)
+  // Monday=row 0, Sunday=row 6
   const gridMatrix = useMemo(() => {
-    if (!grid || grid.length === 0) return [];
-    const result = [];
-    for (let rowIdx = 0; rowIdx < GRID_ROWS; rowIdx++) {
-      result.push(grid.slice(rowIdx * GRID_COLS, (rowIdx + 1) * GRID_COLS));
+    const today = new Date();
+    const todayStr = today.toISOString().split('T')[0];
+    // Convert JS getDay (0=Sun, 6=Sat) to Monday-first (0=Mon, 6=Sun)
+    const todayWeekday = today.getDay() === 0 ? 6 : today.getDay() - 1;
+    
+    // Initialize 7 rows × 52 columns matrix
+    const matrix: Array<Array<{ date: string; completed: boolean; isToday: boolean }>> = 
+      Array.from({ length: GRID_ROWS }, () => Array(GRID_COLS).fill(null));
+    
+    // Populate grid by week offset (column) and weekday (row)
+    for (let weekOffset = 0; weekOffset < GRID_COLS; weekOffset++) {
+      for (let weekday = 0; weekday < GRID_ROWS; weekday++) {
+        // Calculate days back: weekOffset weeks + (todayWeekday - weekday) days
+        const daysBack = weekOffset * 7 + (todayWeekday - weekday);
+        const date = new Date(today);
+        date.setDate(date.getDate() - daysBack);
+        const dateStr = date.toISOString().split('T')[0];
+        
+        // Look up completion status
+        const log = habitLogsMap.get(`${habit.id}|${dateStr}`);
+        
+        // Place in reverse column order: week 0 (oldest) on left, week 51 (current) on right
+        const colIdx = GRID_COLS - 1 - weekOffset;
+        matrix[weekday][colIdx] = {
+          date: dateStr,
+          completed: !!log?.completed,
+          isToday: dateStr === todayStr,
+        };
+      }
     }
-    return result;
-  }, [grid]);
+    
+    return matrix;
+  }, [habit.id, habitLogsMap]);
 
   // Auto-scroll to right edge on mount and when grid changes to show most recent day
   useLayoutEffect(() => {
@@ -158,7 +166,7 @@ const HabitCardList = React.memo(function HabitCardList({ habit, habitLogsMap, t
           onPress={() => setShowMenu(true)}
           activeOpacity={0.7}
         >
-          <MaterialIcons name="more-vert" size={18} color={habit.color} />
+          <MaterialIcons name="edit" size={18} color={habit.color} />
         </TouchableOpacity>
       </View>
       <View style={styles.gridWrapper}>

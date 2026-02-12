@@ -145,14 +145,16 @@ export function getMonthGrid(monthStr: MonthString): GridCell[][] {
   const firstDay = new Date(year, month - 1, 1);
   const lastDay = new Date(year, month, 0);
 
-  const startingDayOfWeek = firstDay.getDay(); // 0 = Sunday, 6 = Saturday
+  // ISO 8601: Monday = column 0, Sunday = column 6
+  const dayOfWeek = firstDay.getDay(); // 0 = Sunday, 1 = Monday, ...6 = Saturday
+  const startingColumnIndex = dayOfWeek === 0 ? 6 : dayOfWeek - 1; // Convert to column index
   const daysInMonth = lastDay.getDate();
 
   const grid: GridCell[][] = [];
   let week: GridCell[] = [];
 
-  // Add leading empty cells
-  for (let i = 0; i < startingDayOfWeek; i++) {
+  // Add leading empty cells (to position first date in correct weekday column)
+  for (let i = 0; i < startingColumnIndex; i++) {
     week.push({ date: null, isCurrentMonth: false });
   }
 
