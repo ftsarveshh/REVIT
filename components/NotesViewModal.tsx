@@ -10,8 +10,9 @@ import {
   TextInput,
   BackHandler,
 } from 'react-native';
-import { X, Edit } from 'lucide-react-native';
+import { X, Edit, Trash2 } from 'lucide-react-native';
 import { useApp, THEME_CONFIG } from '@/providers/AppProvider';
+import { useAlert } from '@/providers/AlertProvider';
 import { getMonthName } from '@/utilities/dateUtils';
 
 interface NotesViewModalProps {
@@ -27,7 +28,8 @@ interface GroupedNote {
 }
 
 export default function NotesViewModal({ visible, onClose, onEditNote }: NotesViewModalProps) {
-  const { theme, getLast6MonthsNotes, updateNote } = useApp();
+  const { theme, getLast6MonthsNotes, updateNote, deleteNote } = useApp();
+  const { showConfirm, showError } = useAlert();
   const currentTheme = THEME_CONFIG[theme];
 
   // State for inline editing
@@ -130,6 +132,25 @@ export default function NotesViewModal({ visible, onClose, onEditNote }: NotesVi
     }
   }, [editingNoteId, editingHeading, editingContent, updateNote]);
 
+  // Handle delete note with confirmation
+  const handleDeleteNote = useCallback((noteId: string, noteHeading: string) => {
+    showConfirm(
+      'Delete Note',
+      `Are you sure you want to delete "${noteHeading}"? This action cannot be undone.`,
+      async () => {
+        try {
+          await deleteNote(noteId);
+          setEditingNoteId(null);
+          setEditingHeading('');
+          setEditingContent('');
+        } catch (error) {
+          console.error('Failed to delete note:', error);
+          await showError('Error', 'Failed to delete note. Please try again.');
+        }
+      }
+    );
+  }, [deleteNote, showConfirm, showError]);
+
   // Handle Android hardware back button to exit edit mode
   useEffect(() => {
     const backHandler = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -230,13 +251,22 @@ export default function NotesViewModal({ visible, onClose, onEditNote }: NotesVi
                           {note.content}
                         </Text>
                       </View>
-                      <TouchableOpacity
-                        style={styles.noteEditButton}
-                        onPress={() => handleStartEdit(note.id, note)}
-                        activeOpacity={0.7}
-                      >
-                        <Edit color={currentTheme.accent} size={18} strokeWidth={2} />
-                      </TouchableOpacity>
+                      <View style={styles.noteActionsContainer}>
+                        <TouchableOpacity
+                          style={styles.noteEditButton}
+                          onPress={() => handleStartEdit(note.id, note)}
+                          activeOpacity={0.7}
+                        >
+                          <Edit color={currentTheme.accent} size={18} strokeWidth={2} />
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={styles.noteDeleteButton}
+                          onPress={() => handleDeleteNote(note.id, note.heading)}
+                          activeOpacity={0.7}
+                        >
+                          <Trash2 color="#EF4444" size={18} strokeWidth={2} />
+                        </TouchableOpacity>
+                      </View>
                     </View>
                   )}
                 </View>
@@ -401,7 +431,17 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingRight: 4,
   },
+  noteActionsContainer: {
+    flexDirection: 'row',
+    gap: 8,
+    alignItems: 'center',
+  },
   noteEditButton: {
+    padding: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  noteDeleteButton: {
     padding: 8,
     justifyContent: 'center',
     alignItems: 'center',

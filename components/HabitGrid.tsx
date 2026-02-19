@@ -914,19 +914,24 @@ const HabitCardCompact = React.memo(function HabitCardCompact({
     const month = today.getMonth();
     const year = today.getFullYear();
     const daysInMonth = new Date(year, month + 1, 0).getDate();
+    // Use local date components to avoid timezone conversion issues
+    const todayStr = `${year}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
 
     const firstDay = new Date(year, month, 1).getDay();
-    const cells = Array(firstDay).fill(null);
+    // Convert JS getDay (0=Sun, 6=Sat) to Monday-first (0=Mon, 6=Sun)
+    const startingColumnIndex = firstDay === 0 ? 6 : firstDay - 1;
+    const cells = Array(startingColumnIndex).fill(null);
 
     for (let day = 1; day <= daysInMonth; day++) {
       const date = new Date(year, month, day);
-      const dateStr = date.toISOString().split('T')[0];
+      // Use local date components to avoid timezone conversion issues
+      const dateStr = `${year}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
       const log = habitLogsMap.get(`${habit.id}|${dateStr}`);
       cells.push({
         date: dateStr,
         day,
         completed: log?.completed || false,
-        isToday: dateStr === today.toISOString().split('T')[0],
+        isToday: dateStr === todayStr,
       });
     }
 
@@ -1045,19 +1050,25 @@ function DetailModal({
     const year = currentMonth.getFullYear();
     const month = currentMonth.getMonth();
     const daysInMonth = new Date(year, month + 1, 0).getDate();
+    // Use local date components to avoid timezone conversion issues
+    const todayDate = new Date();
+    const todayStr = `${todayDate.getFullYear()}-${String(todayDate.getMonth() + 1).padStart(2, '0')}-${String(todayDate.getDate()).padStart(2, '0')}`;
+    
     const firstDay = new Date(year, month, 1).getDay();
-
-    const cells = Array(firstDay).fill(null);
+    // Convert JS getDay (0=Sun, 6=Sat) to Monday-first (0=Mon, 6=Sun)
+    const startingColumnIndex = firstDay === 0 ? 6 : firstDay - 1;
+    const cells = Array(startingColumnIndex).fill(null);
 
     for (let day = 1; day <= daysInMonth; day++) {
       const date = new Date(year, month, day);
-      const dateStr = date.toISOString().split('T')[0];
+      // Use local date components to avoid timezone conversion issues
+      const dateStr = `${year}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
       const log = habitLogsMap.get(`${habit.id}|${dateStr}`);
       cells.push({
         date: dateStr,
         day,
         completed: log?.completed || false,
-        isToday: dateStr === new Date().toISOString().split('T')[0],
+        isToday: dateStr === todayStr,
       });
     }
 

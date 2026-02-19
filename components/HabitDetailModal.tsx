@@ -33,40 +33,182 @@ interface HabitDetailModalProps {
 
 const { height: screenHeight } = Dimensions.get('window');
 
-// CompressedHeatmapGrid: 26 columns × 7 rows (2-week per column, 4 months)
-const CompressedHeatmapGrid = React.memo(function CompressedHeatmapGrid({ habitId, habitLogsMap, habitColor }: any) {
+// CompressedHeatmapGrid: 52 columns × 7 rows (364 days = 52 weeks)
+// Layout: LEFT = Oldest, RIGHT = TODAY (Feb 2026)
+// Rolling 52-week window: New week added on Monday at 12 AM, oldest week removed
+const CompressedHeatmapGrid = React.memo(function CompressedHeatmapGrid({ habitId, habitLogsMap, habitColor, onWeekOffsetChange }: any) {
   const today = new Date();
   const todayDate = getTodayDate();
+  const gridScrollRef = useRef<ScrollView>(null);
+  const monthScrollRef = useRef<ScrollView>(null);
+  const [weekOffset, setWeekOffset] = useState(0); // Track how many weeks to offset
+  const lastMondayDateRef = useRef<string>(''); // Store last Monday date as string YYYY-MM-DD
   
-  // Generate 26 columns of 7-day cells
+  // Determine if today is Monday and calculate week offset accordingly
+  useEffect(() => {
+    const calculateMondayOffset = () => {
+      const now = new Date();
+      const dayOfWeek = now.getDay(); // 0 = Sunday, 1 = Monday, ..., 6 = Saturday
+      
+      // Calculate the Monday of the current week (most recent Monday including today)
+      const daysFromMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1; // Distance to most recent Monday
+      const currentMonday = new Date(now);
+      currentMonday.setDate(currentMonday.getDate() - daysFromMonday);
+      currentMonday.setHours(0, 0, 0, 0);
+      
+      // Format Monday date as string for comparison
+      const mondayStr = `${currentMonday.getFullYear()}-${String(currentMonday.getMonth() + 1).padStart(2, '0')}-${String(currentMonday.getDate()).padStart(2, '0')}`;
+      
+      // Check if we've transitioned to a new Monday since last check
+      if (lastMondayDateRef.current && lastMondayDateRef.current !== mondayStr) {
+        // New Monday detected - increment offset to shift window forward (add new column right, remove oldest left)
+        setWeekOffset(prev => {
+          const newOffset = prev + 1;
+          onWeekOffsetChange?.(newOffset);
+          return newOffset;
+        });
+      }
+      
+      // Always update the current Monday reference
+      lastMondayDateRef.current = mondayStr;
+    };
+    
+    calculateMondayOffset();
+    
+    // Set up check for next 00:05 AM (5 minutes after midnight) to catch Monday transitions
+    const now = new Date();
+    const nextCheck = new Date(now);
+    nextCheck.setDate(nextCheck.getDate() + 1);
+    nextCheck.setHours(0, 5, 0, 0); // Schedule for 00:05 AM
+    const timeUntilNextCheck = nextCheck.getTime() - now.getTime();
+    
+    const timeout = setTimeout(calculateMondayOffset, timeUntilNextCheck);
+    return () => clearTimeout(timeout);
+  }, [onWeekOffsetChange]);
+
+  // Generate 52 columns of 7-day cells (364 days total = 52 weeks)
+  // Layout: LEFT = Oldest weeks, RIGHT = Current week (contains today)
+  // Sliding window: Every Monday, rightmost column updates to new week, leftmost is removed
   const gridData: any[][] = Array(7).fill(null).map(() => []);
+  const monthData: { label: string; startCol: number; endCol: number }[] = [];
+  const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   
-  // Go back 13 weeks (26 × 7 days / 2 per column = ~6 months)
-  let currentDate = new Date(today);
-  currentDate.setDate(currentDate.getDate() - 182); // ~26 weeks back
+  // ⭐ CRITICAL FIX: Calculate Monday of CURRENT WEEK (ensures rightmost column is always this week)
+  let currentWeekMonday = new Date(today);
+  const dayOfWeekForCurrentWeek = currentWeekMonday.getDay(); // 0 = Sunday, 1 = Monday, ..., 6 = Saturday
+  const daysFromMondayForCurrentWeek = dayOfWeekForCurrentWeek === 0 ? 6 : dayOfWeekForCurrentWeek - 1; // Distance to most recent Monday
+  currentWeekMonday.setDate(currentWeekMonday.getDate() - daysFromMondayForCurrentWeek);
+  currentWeekMonday.setHours(0, 0, 0, 0);
   
-  for (let col = 0; col < 26; col++) {
+  // Calculate Monday of the FIRST WEEK (51 weeks before current week)
+  // This creates a sliding window of exactly 52 weeks ending with the current week
+  let gridStartMonday = new Date(currentWeekMonday);
+  gridStartMonday.setDate(gridStartMonday.getDate() - (51 * 7 - weekOffset * 7)); // Shift window forward as weekOffset increases
+  gridStartMonday.setHours(0, 0, 0, 0);
+
+  let currentDate = new Date(gridStartMonday);
+  
+  let previousMonth = -1;
+  let previousYear = -1;
+  let monthStartCol = 0;
+  
+  // Render exactly 52 weeks (columns) with 7 days (rows) each
+  for (let col = 0; col < 52; col++) {
+    // Check month at START of column (Monday of this week)
+    const currentMonth = currentDate.getMonth();
+    const currentYear = currentDate.getFullYear();
+    
+    // If month/year changed from previous column, save previous month and start new one
+    if ((currentMonth !== previousMonth || currentYear !== previousYear) && previousMonth !== -1) {
+      monthData.push({ 
+        label: monthNames[previousMonth], 
+        startCol: monthStartCol, 
+        endCol: col 
+      });
+      monthStartCol = col + 1; // Shift month label to 2nd column for better UI
+    }
+    
+    previousMonth = currentMonth;
+    previousYear = currentYear;
+    
     for (let row = 0; row < 7; row++) {
       const dateStr = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}-${String(currentDate.getDate()).padStart(2, '0')}`;
       const log = habitLogsMap.get(`${habitId}|${dateStr}`);
+      
       gridData[row].push({
         dateStr,
         isCompleted: !!log?.completed,
         isFuture: dateStr > todayDate,
         isToday: dateStr === todayDate,
+        dayOfWeek: currentDate.getDay(),
       });
+      
       currentDate.setDate(currentDate.getDate() + 1);
     }
   }
+  
+  // Add the last month (rightmost columns)
+  if (previousMonth !== -1) {
+    monthData.push({ 
+      label: monthNames[previousMonth], 
+      startCol: monthStartCol, 
+      endCol: 52 
+    });
+  }
+
+  // ⭐ CRITICAL FIX: Auto-scroll to TODAY (rightmost) on mount and when week offset changes
+  // This ensures the current week is always visible on the right side
+  useEffect(() => {
+    const scrollTimer = setTimeout(() => {
+      if (gridScrollRef.current) {
+        // Scroll grid to the end to show current week (rightmost column) on the right
+        // This must happen after render to ensure scroll container dimensions are ready
+        gridScrollRef.current.scrollToEnd({ animated: false });
+      }
+      if (monthScrollRef.current) {
+        // Also scroll month labels to match the grid scroll position
+        monthScrollRef.current.scrollToEnd({ animated: false });
+      }
+    }, 200); // Reduced delay for faster visual feedback
+    return () => clearTimeout(scrollTimer);
+  }, [weekOffset]); // Re-run when weekOffset changes (every Monday)
+
+  // Sync month labels scroll with grid scroll
+  const handleGridScroll = useCallback((event: any) => {
+    if (monthScrollRef.current) {
+      const offset = event.nativeEvent.contentOffset.x;
+      monthScrollRef.current.scrollTo({ x: offset, animated: false });
+    }
+  }, []);
 
   return (
     <View style={styles.heatmapContainer}>
-      <View style={styles.monthLabelsRow}>
-        {['Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar'].map((m, idx) => (
-          <Text key={m} style={[styles.monthLabel, { marginLeft: idx === 0 ? 0 : idx % 2 === 0 ? 20 : 0 }]}>{m}</Text>
-        ))}
+      {/* Month Labels Row - Scrollable to stay aligned with grid */}
+      <View style={styles.monthLabelsRowContainer}>
+        <View style={styles.monthLabelsPlaceholder} />
+        <ScrollView
+          ref={monthScrollRef}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          scrollEnabled={true}
+          scrollEventThrottle={1}
+          pointerEvents="none"
+          style={styles.monthLabelsScroll}
+        >
+          <View style={styles.monthLabelsRow}>
+            {monthData.map((month, idx) => {
+              const colWidth = (month.endCol - month.startCol) * 12.5; // 11px cell + 1.5px gap
+              return (
+                <View key={idx} style={{ width: Math.max(45, colWidth), justifyContent: 'center', alignItems: 'center', paddingHorizontal: 2 }}>
+                  <Text style={styles.monthLabel}>{month.label}</Text>
+                </View>
+              );
+            })}
+          </View>
+        </ScrollView>
       </View>
 
+      {/* Grid - Weekdays + Scrollable Heatmap - ISOLATED HORIZONTAL SCROLL */}
       <View style={styles.heatmapGridWrapper}>
         <View style={styles.weekdayLabelsColumn}>
           {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => (
@@ -74,24 +216,39 @@ const CompressedHeatmapGrid = React.memo(function CompressedHeatmapGrid({ habitI
           ))}
         </View>
 
-        <View style={styles.heatmapGridContent}>
-          {gridData.map((row, dayIdx) => (
-            <View key={`row-${dayIdx}`} style={styles.heatmapRow}>
-              {row.map((cell: any, cellIdx: number) => (
-                <View
-                  key={`${dayIdx}-${cellIdx}`}
-                  style={[
-                    styles.heatmapCell,
-                    {
-                      backgroundColor: cell.isCompleted && !cell.isFuture ? habitColor : cell.isToday ? '#2a3f5f' : '#1f2228',
-                      opacity: cell.isFuture ? 0.4 : 1,
-                    },
-                  ]}
-                />
-              ))}
-            </View>
-          ))}
-        </View>
+        <ScrollView
+          ref={gridScrollRef}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          scrollEventThrottle={1}
+          decelerationRate="fast"
+          nestedScrollEnabled={false}
+          scrollEnabled={true}
+          style={styles.heatmapGridContentScroll}
+          pointerEvents="auto"
+          onScroll={handleGridScroll}
+        >
+          <View style={styles.heatmapGridContent}>
+            {gridData.map((row, dayIdx) => (
+              <View key={`row-${dayIdx}`} style={styles.heatmapRow}>
+                {row.map((cell: any, cellIdx: number) => (
+                  <View
+                    key={`${dayIdx}-${cellIdx}`}
+                    style={[
+                      styles.heatmapCell,
+                      {
+                        backgroundColor: cell.isCompleted && !cell.isFuture ? habitColor : cell.isToday ? '#2a3f5f' : '#1f2228',
+                        opacity: cell.isFuture ? 0.4 : 1,
+                        borderWidth: cell.isToday ? 1.5 : 0,
+                        borderColor: cell.isToday ? habitColor : 'transparent',
+                      },
+                    ]}
+                  />
+                ))}
+              </View>
+            ))}
+          </View>
+        </ScrollView>
       </View>
     </View>
   );
@@ -156,12 +313,13 @@ const CompactCalendarGrid = React.memo(function CompactCalendarGrid({ year, mont
 });
 
 // Main HabitDetailModal - Non-scrollable fixed layout
-const HabitDetailModal = React.memo(function HabitDetailModal({ visible, habit, habitLogsMap, theme, onClose, onDayPress, onEdit, onDelete }: HabitDetailModalProps) {
+const HabitDetailModal = function HabitDetailModal({ visible, habit, habitLogsMap, theme, onClose, onDayPress, onEdit, onDelete }: HabitDetailModalProps) {
   const { showConfirm } = useAlert();
   const [showMenu, setShowMenu] = useState(false);
   const today = new Date();
   const [displayedYear, setDisplayedYear] = useState(today.getFullYear());
   const [displayedMonth, setDisplayedMonth] = useState(today.getMonth() + 1);
+  const [currentWeekOffset, setCurrentWeekOffset] = useState(0);
 
   const handleMenuDelete = useCallback(() => {
     if (habit) {
@@ -185,23 +343,30 @@ const HabitDetailModal = React.memo(function HabitDetailModal({ visible, habit, 
     }
   }, [habit, onEdit]);
 
+  // Calculate the date range shown in the heatmap based on week offset
+  const calculateDisplayMonthFromWeekOffset = useCallback((offset: number) => {
+    const now = new Date();
+    // Calculate which dates are shown in the heatmap
+    const daysBack = 364 - (offset * 7);
+    const startDate = new Date(now);
+    startDate.setDate(startDate.getDate() - daysBack);
+    
+    // Show the end month (which includes today) in the calendar footer
+    // This matches the rightmost column of the heatmap
+    setDisplayedYear(now.getFullYear());
+    setDisplayedMonth(now.getMonth() + 1);
+  }, []);
+
+  // Callback when heatmap's week offset changes (e.g., on Monday)
+  const handleWeekOffsetChange = useCallback((newOffset: number) => {
+    setCurrentWeekOffset(newOffset);
+    calculateDisplayMonthFromWeekOffset(newOffset);
+  }, [calculateDisplayMonthFromWeekOffset]);
+
   const panResponder = useRef(
     PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponder: (evt: GestureResponderEvent, gestureState: PanResponderGestureState) => {
-        const { dx, dy } = gestureState;
-        return Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy);
-      },
-      onPanResponderRelease: (evt: GestureResponderEvent, gestureState: PanResponderGestureState) => {
-        const { dx } = gestureState;
-        if (Math.abs(dx) > 40) {
-          if (dx > 0) {
-            setDisplayedMonth((prev) => (prev === 1 ? (setDisplayedYear((y) => y - 1), 12) : prev - 1));
-          } else {
-            setDisplayedMonth((prev) => (prev === 12 ? (setDisplayedYear((y) => y + 1), 1) : prev + 1));
-          }
-        }
-      },
+      onStartShouldSetPanResponder: () => false, // Don't respond to swipes at modal level
+      onMoveShouldSetPanResponder: () => false,
     })
   ).current;
 
@@ -213,6 +378,30 @@ const HabitDetailModal = React.memo(function HabitDetailModal({ visible, habit, 
     setDisplayedMonth((prev) => (prev === 12 ? (setDisplayedYear((y) => y + 1), 1) : prev + 1));
   }, []);
 
+  const calendarPanResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: (evt: GestureResponderEvent) => {
+        // Only activate pan responder in calendar area, not in grid area
+        return true;
+      },
+      onMoveShouldSetPanResponder: (evt: GestureResponderEvent, gestureState: PanResponderGestureState) => {
+        const { dx, dy } = gestureState;
+        // Only respond to horizontal swipes with sufficient movement
+        return Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy);
+      },
+      onPanResponderRelease: (evt: GestureResponderEvent, gestureState: PanResponderGestureState) => {
+        const { dx } = gestureState;
+        if (Math.abs(dx) > 40) {
+          if (dx > 0) {
+            handlePreviousMonth();
+          } else {
+            handleNextMonth();
+          }
+        }
+      },
+    })
+  ).current;
+
   useEffect(() => {
     if (visible) {
       const currentDate = new Date();
@@ -221,13 +410,20 @@ const HabitDetailModal = React.memo(function HabitDetailModal({ visible, habit, 
     }
   }, [visible]);
 
-  if (!habit) return null;
+  // Guard: Return early if habit is null - AFTER all hooks
+  if (!visible || !habit) {
+    return (
+      <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+        <Pressable style={[styles.backdrop, { backgroundColor: 'rgba(0,0,0,0.35)' }]} onPress={onClose} />
+      </Modal>
+    );
+  }
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={[styles.backdrop, { backgroundColor: 'rgba(0,0,0,0.35)' }]} onPress={onClose} />
 
-      <View style={styles.modalContainer} {...panResponder.panHandlers}>
+      <View style={styles.modalContainer}>
         <BlurView intensity={24} style={styles.blurBackground}>
           <SafeAreaView style={styles.modalContent}>
             {/* HEADER - Fixed at top */}
@@ -248,7 +444,7 @@ const HabitDetailModal = React.memo(function HabitDetailModal({ visible, habit, 
             <ScrollView style={styles.contentArea} showsVerticalScrollIndicator={false} scrollEventThrottle={16}>
               {/* HEATMAP */}
               <View style={styles.heatmapSection}>
-                <CompressedHeatmapGrid habitId={habit.id} habitLogsMap={habitLogsMap} habitColor={habit.color} />
+                <CompressedHeatmapGrid habitId={habit.id} habitLogsMap={habitLogsMap} habitColor={habit.color} onWeekOffsetChange={handleWeekOffsetChange} />
               </View>
 
               {/* CONTROLS ROW */}
@@ -265,8 +461,8 @@ const HabitDetailModal = React.memo(function HabitDetailModal({ visible, habit, 
               {/* DIVIDER */}
               <View style={styles.divider} />
 
-              {/* CALENDAR with repositioned icons */}
-              <View style={styles.calendarSection}>
+              {/* CALENDAR with repositioned icons and isolated pan responder - ONLY RESPONDS TO CALENDAR SWIPES */}
+              <View style={styles.calendarSection} {...calendarPanResponder.panHandlers} pointerEvents="auto">
                 {/* Edit/Close icons repositioned here - right-aligned above weekday row */}
                 <View style={styles.calendarHeaderActions}>
                   <TouchableOpacity onPress={() => setShowMenu(true)} style={[styles.menuBtn, { backgroundColor: '#1f1f22' }]} activeOpacity={0.7}>
@@ -340,7 +536,25 @@ const HabitDetailModal = React.memo(function HabitDetailModal({ visible, habit, 
       </Modal>
     </Modal>
   );
-});
+};
+
+// Custom memo comparison for HabitDetailModal - re-render on streak or visible changes
+const areHabitDetailModalPropsEqual = (
+  prevProps: HabitDetailModalProps,
+  nextProps: HabitDetailModalProps
+): boolean => {
+  return (
+    prevProps.visible === nextProps.visible &&
+    (prevProps.habit?.id === nextProps.habit?.id &&
+      prevProps.habit?.title === nextProps.habit?.title &&
+      prevProps.habit?.streak === nextProps.habit?.streak && // ✅ Streak comparison - trigger re-render on streak change
+      prevProps.habit?.color === nextProps.habit?.color) &&
+    prevProps.habitLogsMap === nextProps.habitLogsMap &&
+    prevProps.theme === nextProps.theme
+  );
+};
+
+const MemoizedHabitDetailModal = React.memo(HabitDetailModal, areHabitDetailModalPropsEqual);
 
 const styles = StyleSheet.create({
   backdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
@@ -388,15 +602,19 @@ const styles = StyleSheet.create({
 
   // HEATMAP
   heatmapSection: { marginBottom: 8, flexShrink: 0 },
-  heatmapContainer: { gap: 3 },
-  monthLabelsRow: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 26, marginBottom: 1 },
-  monthLabel: { fontSize: 8, color: '#555', fontWeight: '500', width: 18 },
-  heatmapGridWrapper: { flexDirection: 'row', gap: 4 },
-  weekdayLabelsColumn: { width: 24, justifyContent: 'space-around' },
-  weekdayLabel: { fontSize: 8, color: '#555', fontWeight: '500', height: 8, textAlignVertical: 'center' },
-  heatmapGridContent: { flex: 1, gap: 1 },
-  heatmapRow: { flexDirection: 'row', gap: 1 },
-  heatmapCell: { width: 9, height: 9, borderRadius: 2 },
+  heatmapContainer: { gap: 1 },
+  monthLabelsRowContainer: { flexDirection: 'row', marginBottom: 3, gap: 0 },
+  monthLabelsPlaceholder: { width: 28, flexShrink: 0 },
+  monthLabelsScroll: { flex: 1 },
+  monthLabelsRow: { flexDirection: 'row', justifyContent: 'flex-start', paddingHorizontal: 0, gap: 0 },
+  monthLabel: { fontSize: 9, color: '#aaa', fontWeight: '700', textAlign: 'center' },
+  heatmapGridWrapper: { flexDirection: 'row', gap: 4, minHeight: 80, zIndex: 10 },
+  weekdayLabelsColumn: { width: 28, justifyContent: 'space-around', paddingVertical: 2 },
+  weekdayLabel: { fontSize: 9, color: '#666', fontWeight: '600', height: 10, textAlignVertical: 'center' },
+  heatmapGridContent: { flexDirection: 'column', gap: 1.5, paddingVertical: 2 },
+  heatmapGridContentScroll: { flex: 1, minHeight: 80, zIndex: 10 },
+  heatmapRow: { flexDirection: 'row', gap: 1.5, minHeight: 12 },
+  heatmapCell: { width: 11, height: 11, borderRadius: 2.5, minWidth: 11, minHeight: 11 },
 
   // CONTROLS
   controlsRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, height: 44 },
@@ -411,7 +629,7 @@ const styles = StyleSheet.create({
   divider: { height: 1, backgroundColor: '#1f1f22', marginHorizontal: -16, marginBottom: 8 },
 
   // CALENDAR
-  calendarSection: { minHeight: 340, paddingHorizontal: 4, marginBottom: 12 },
+  calendarSection: { minHeight: 340, paddingHorizontal: 4, marginBottom: 12, zIndex: 5 },
   calendarContainer: { gap: 6, paddingVertical: 4 },
   weekdayHeader: { flexDirection: 'row', marginBottom: 12, gap: 2 },
   weekdayCell: { flex: 1, alignItems: 'center', paddingVertical: 6, height: 32 },
@@ -460,4 +678,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default HabitDetailModal;
+export default MemoizedHabitDetailModal;

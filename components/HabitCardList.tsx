@@ -33,8 +33,9 @@ const HabitCardList = React.memo(function HabitCardList({ habit, habitLogsMap, t
   const [showMenu, setShowMenu] = useState(false);
   const scrollViewRef = useRef<ScrollView>(null);
 
-  // Get today's date string
-  const today = new Date().toISOString().split('T')[0];
+  // Get today's date string using local date components to avoid timezone conversion
+  const todayDate = new Date();
+  const today = `${todayDate.getFullYear()}-${String(todayDate.getMonth() + 1).padStart(2, '0')}-${String(todayDate.getDate()).padStart(2, '0')}`;
   const todayLog = habitLogsMap.get(`${habit.id}|${today}`);
   const isTodayCompleted = !!todayLog?.completed;
 
@@ -89,7 +90,8 @@ const HabitCardList = React.memo(function HabitCardList({ habit, habitLogsMap, t
   // Monday=row 0, Sunday=row 6
   const gridMatrix = useMemo(() => {
     const today = new Date();
-    const todayStr = today.toISOString().split('T')[0];
+    // Use local date components to avoid timezone conversion issues
+    const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
     // Convert JS getDay (0=Sun, 6=Sat) to Monday-first (0=Mon, 6=Sun)
     const todayWeekday = today.getDay() === 0 ? 6 : today.getDay() - 1;
     
@@ -104,7 +106,8 @@ const HabitCardList = React.memo(function HabitCardList({ habit, habitLogsMap, t
         const daysBack = weekOffset * 7 + (todayWeekday - weekday);
         const date = new Date(today);
         date.setDate(date.getDate() - daysBack);
-        const dateStr = date.toISOString().split('T')[0];
+        // Use local date components to avoid timezone conversion issues
+        const dateStr = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
         
         // Look up completion status
         const log = habitLogsMap.get(`${habit.id}|${dateStr}`);

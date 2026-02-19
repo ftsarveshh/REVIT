@@ -125,7 +125,9 @@ export function getDatesInMonth(monthStr: MonthString): string[] {
 
   for (let day = 1; day <= daysInMonth; day++) {
     const date = new Date(year, month - 1, day);
-    dates.push(date.toISOString().split('T')[0]);
+    // Use local date components to avoid timezone conversion issues
+    const dateStr = `${year}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+    dates.push(dateStr);
   }
 
   return dates;
@@ -161,7 +163,8 @@ export function getMonthGrid(monthStr: MonthString): GridCell[][] {
   // Add days of the month
   for (let day = 1; day <= daysInMonth; day++) {
     const date = new Date(year, month - 1, day);
-    const dateStr = date.toISOString().split('T')[0];
+    // Use local date components to avoid timezone conversion issues
+    const dateStr = `${year}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
     week.push({ date: dateStr, isCurrentMonth: true });
 
     if (week.length === 7) {

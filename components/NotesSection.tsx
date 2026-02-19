@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, TextInput, TouchableOpacity, ScrollView, FlatList } from 'react-native';
-import { X, Plus, Eye, Edit } from 'lucide-react-native';
+import { X, Plus, Eye, Edit, Trash2 } from 'lucide-react-native';
 import { useApp, THEME_CONFIG } from '@/providers/AppProvider';
+import { useAlert } from '@/providers/AlertProvider';
 import { getTodayDate } from '@/utilities/dateUtils';
 
 interface NotesSectionProps {
@@ -12,6 +13,7 @@ interface NotesSectionProps {
 
 export default function NotesSection({ onViewNotesPress, editingNoteFromHistory, onEditModeEntered }: NotesSectionProps) {
   const { theme, getTodayNotes, addNote, deleteNote, updateNote } = useApp();
+  const { showConfirm, showError } = useAlert();
   const currentTheme = THEME_CONFIG[theme];
 
   const [notes, setNotes] = useState<{ heading: string; content: string }[]>([
@@ -152,12 +154,22 @@ export default function NotesSection({ onViewNotesPress, editingNoteFromHistory,
     }
   };
 
-  const handleDeleteNote = async (noteId: string) => {
-    try {
-      await deleteNote(noteId);
-    } catch (error) {
-      console.error('Failed to delete note:', error);
-    }
+  const handleDeleteNote = (noteId: string, noteHeading: string) => {
+    showConfirm(
+      'Delete Note',
+      `Are you sure you want to delete "${noteHeading}"? This action cannot be undone.`,
+      async () => {
+        try {
+          await deleteNote(noteId);
+          setEditingNoteId(null);
+          setNotes([{ heading: '', content: '' }]);
+          setErrors(['']);
+        } catch (error) {
+          console.error('Failed to delete note:', error);
+          await showError('Error', 'Failed to delete note. Please try again.');
+        }
+      }
+    );
   };
 
   const handleRemoveInput = (index: number) => {
@@ -215,9 +227,14 @@ export default function NotesSection({ onViewNotesPress, editingNoteFromHistory,
                     <Text style={[styles.noteCardHeading, { color: currentTheme.text }]}>
                       {note.heading}
                     </Text>
-                    <TouchableOpacity onPress={() => handleEditNote(note.id, note)} style={styles.editNoteButton}>
-                      <Edit color={currentTheme.accent} size={20} strokeWidth={2} />
-                    </TouchableOpacity>
+                    <View style={styles.noteActionsContainer}>
+                      <TouchableOpacity onPress={() => handleEditNote(note.id, note)} style={styles.editNoteButton}>
+                        <Edit color={currentTheme.accent} size={20} strokeWidth={2} />
+                      </TouchableOpacity>
+                      <TouchableOpacity onPress={() => handleDeleteNote(note.id, note.heading)} style={styles.deleteNoteButton}>
+                        <Trash2 color="#EF4444" size={20} strokeWidth={2} />
+                      </TouchableOpacity>
+                    </View>
                   </View>
                   <Text style={[styles.lastEditedTime, { color: currentTheme.secondaryText }]}>
                     Last edited: {formattedDate}
@@ -393,6 +410,16 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   editNoteButton: {
+    padding: 6,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  noteActionsContainer: {
+    flexDirection: 'row',
+    gap: 8,
+    alignItems: 'center',
+  },
+  deleteNoteButton: {
     padding: 6,
     justifyContent: 'center',
     alignItems: 'center',

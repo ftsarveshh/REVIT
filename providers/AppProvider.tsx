@@ -309,6 +309,34 @@ export const [AppProvider, useApp] = createContextHook(() => {
     }
   };
 
+  // ⭐ DAILY STREAK CHECK: Run every day at 00:05 AM to detect missed habits
+  // This recalculates all streaks and resets them if any days were missed
+  useEffect(() => {
+    // Only set up ONE timeout per app lifetime - don't re-run this effect
+    const setupDailyStreakCheck = () => {
+      const now = new Date();
+      const nextCheck = new Date(now);
+      nextCheck.setDate(nextCheck.getDate() + 1); // Tomorrow
+      nextCheck.setHours(0, 5, 0, 0); // 00:05 AM
+      
+      const timeUntilNextCheck = nextCheck.getTime() - now.getTime();
+      
+      const timeout = setTimeout(() => {
+        console.log('🎯 Daily streak check at 00:05 AM - recalculating all streaks...');
+        // Note: recalculateAllStreaks will use current habitLogs via closure
+        recalculateAllStreaks();
+        
+        // Schedule next day's check
+        setupDailyStreakCheck();
+      }, timeUntilNextCheck);
+      
+      return timeout;
+    };
+    
+    const timeoutId = setupDailyStreakCheck();
+    return () => clearTimeout(timeoutId);
+  }, []);
+
   const saveHabits = async (newHabits: Habit[]) => {
     setHabits(newHabits);
     await habitRepo.saveHabits(newHabits as HabitDTO[]);
@@ -342,13 +370,17 @@ export const [AppProvider, useApp] = createContextHook(() => {
   };
 
   /**
-   * Calculate Snapchat-style streak: Only counts consecutive daily completions.
+   * Calculate Snapchat-style streak: Only counts consecutive daily completions (no gaps allowed).
    * Logic:
-   * - Streak increases only on consecutive completed days
-   * - Missing a day breaks the streak immediately
-   * - No backfill or auto-repair of missed days
+   * 1. Count backwards from today (or yesterday if today incomplete)
+   * 2. Count only consecutive COMPLETED days
+   * 3. Stop immediately when hitting a missing day
+   * 4. If today is incomplete, show yesterday's streak count
+   * 5. If user backdates a missing day, streak is restored automatically
    */
   const calculateSnapchatStreak = (habitId: string, updatedLogs: HabitLog[]): number => {
+    const todayStr = getTodayDate();
+    
     // Get all logs for this habit, sorted by date descending (newest first)
     const habitLogsForId = updatedLogs
       .filter((l) => l.habitId === habitId)
@@ -356,32 +388,56 @@ export const [AppProvider, useApp] = createContextHook(() => {
 
     if (habitLogsForId.length === 0) return 0;
 
-    // Start from today and count backwards
-    let currentDate = new Date(getTodayDate());
+    // Build a map of completed dates for quick O(1) lookup
+    const completedDatesMap = new Set(
+      habitLogsForId.filter(l => l.completed).map(l => l.date)
+    );
+
+    // Start from today and count backwards through consecutive completed days
+    let currentDate = new Date(todayStr);
     let streak = 0;
 
-    for (const log of habitLogsForId) {
-      const logDate = new Date(log.date);
-      const dayDifference = Math.floor(
-        (currentDate.getTime() - logDate.getTime()) / (1000 * 60 * 60 * 24)
-      );
-
-      // If the log is from today or yesterday, check if completed
-      if (dayDifference === 0 || dayDifference === 1) {
-        if (log.completed) {
-          streak++;
-          currentDate = logDate;
-        } else {
-          // Incomplete day breaks the streak
-          break;
-        }
-      } else if (dayDifference > 1) {
-        // Gap found - streak is broken
+    // Count backwards day-by-day, checking if each day is in the completed set
+    // This handles: today incomplete = show yesterday's count, backdating = streak restores
+    for (let i = 0; i < 365; i++) {
+      const dateStr = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}-${String(currentDate.getDate()).padStart(2, '0')}`;
+      
+      if (completedDatesMap.has(dateStr)) {
+        // Day is completed, increment streak and continue backwards
+        streak++;
+        currentDate.setDate(currentDate.getDate() - 1);
+      } else {
+        // Missing day breaks the streak - stop counting
         break;
       }
     }
 
     return streak;
+  };
+
+  /**
+   * Recalculate streaks for ALL habits
+   * Called:
+   * - On app startup (after loadData completes)
+   * - Every day at 00:05 AM (to detect missed days)
+   * - Real-time when habit logs change
+   */
+  const recalculateAllStreaks = (logsToUse?: HabitLog[]) => {
+    const logsForCalc = logsToUse || habitLogs;
+    
+    const updatedHabits = habits.map(habit => {
+      const newStreak = calculateSnapchatStreak(habit.id, logsForCalc);
+      if (habit.streak !== newStreak) {
+        console.log(`🔄 Streak update: ${habit.title} ${habit.streak} → ${newStreak}`);
+        return { ...habit, streak: newStreak };
+      }
+      return habit;
+    });
+    
+    const hasChanges = updatedHabits.some((h, idx) => h.streak !== habits[idx].streak);
+    if (hasChanges) {
+      saveHabits(updatedHabits);
+    }
   };
 
   const updateHabitLog = (habitId: string, date: string, completed: boolean) => {
@@ -410,15 +466,12 @@ export const [AppProvider, useApp] = createContextHook(() => {
 
     saveHabitLogs(updatedLogs);
 
-    // Update streak with Snapchat-style logic
-    const habit = habits.find((h) => h.id === habitId);
-    if (habit) {
-      const newStreak = calculateSnapchatStreak(habitId, updatedLogs);
-      const updatedHabits = habits.map((h) =>
-        h.id === habitId ? { ...h, streak: newStreak } : h
-      );
-      saveHabits(updatedHabits);
-    }
+    // Real-time streak update: Recalculate immediately (handles backdating and streak restore)
+    const newStreak = calculateSnapchatStreak(habitId, updatedLogs);
+    const updatedHabits = habits.map((h) =>
+      h.id === habitId ? { ...h, streak: newStreak } : h
+    );
+    saveHabits(updatedHabits);
   };
 
   const toggleHabit = (habitId: string) => {

@@ -38,10 +38,11 @@ const CELL_MARGIN = 1.5;
 const SWIPE_THRESHOLD = 20; // pixels
 const SWIPE_VELOCITY_THRESHOLD = 0.5; // pixels per millisecond
 
-const HabitCardTile = React.memo(({ habit, habitLogsMap, theme, onDayPress, onPress, onEdit, onDelete, gridShape = 'rounded_square' }: HabitCardTileProps) => {
+const HabitCardTile = ({ habit, habitLogsMap, theme, onDayPress, onPress, onEdit, onDelete, gridShape = 'rounded_square' }: HabitCardTileProps) => {
   const { showConfirm } = useAlert();
-  // Get today's date string
-  const today = new Date().toISOString().split('T')[0];
+  // Get today's date string using local date components to avoid timezone conversion
+  const todayDate = new Date();
+  const today = `${todayDate.getFullYear()}-${String(todayDate.getMonth() + 1).padStart(2, '0')}-${String(todayDate.getDate()).padStart(2, '0')}`;
   const todayLog = habitLogsMap.get(`${habit.id}|${today}`);
   const isTodayCompleted = !!todayLog?.completed;
   const scrollViewRef = useRef<ScrollView>(null);
@@ -262,9 +263,7 @@ const HabitCardTile = React.memo(({ habit, habitLogsMap, theme, onDayPress, onPr
         </TouchableOpacity>
         <View style={styles.infoCol}>
           <Text style={[styles.title, { color: theme.text }]}>{habit.title}</Text>
-          <Text style={[styles.month, { color: theme.secondaryText }]}>
-            {formatMonth(displayedMonth)}
-          </Text>
+          <Text style={[styles.streak, { color: theme.secondaryText }]}>🔥 {habit.streak}</Text>
         </View>
       </View>
       {/* ⚠️ CRITICAL FIX: Attach panResponder directly to grid container for swipe priority */}
@@ -318,7 +317,23 @@ const HabitCardTile = React.memo(({ habit, habitLogsMap, theme, onDayPress, onPr
       </View>
     </TouchableOpacity>
   );
-});
+};
+
+// Custom memo comparison for performance optimization
+const arePropsEqual = (prevProps: HabitCardTileProps, nextProps: HabitCardTileProps): boolean => {
+  return (
+    prevProps.habit.id === nextProps.habit.id &&
+    prevProps.habit.title === nextProps.habit.title &&
+    prevProps.habit.icon === nextProps.habit.icon &&
+    prevProps.habit.color === nextProps.habit.color &&
+    prevProps.habit.streak === nextProps.habit.streak && // ✅ Streak comparison crucial for updates
+    prevProps.habitLogsMap === nextProps.habitLogsMap &&
+    prevProps.theme === nextProps.theme &&
+    prevProps.gridShape === nextProps.gridShape
+  );
+};
+
+const MemoizedHabitCardTile = React.memo(HabitCardTile, arePropsEqual);
 
 const styles = StyleSheet.create({
   card: {
@@ -352,6 +367,11 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     marginBottom: 1,
   },
+  streak: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#fff',
+  },
   month: {
     fontSize: 10,
     fontWeight: '400',
@@ -373,4 +393,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default HabitCardTile;
+export default MemoizedHabitCardTile;
