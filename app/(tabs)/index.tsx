@@ -226,6 +226,28 @@ export default function HomeScreen() {
         onModalVisibilityChange={setShowSleepModal}
       />
 
+      <View style={styles.performanceSection}>
+        <Text style={[styles.sectionTitle, { color: currentTheme.text }]}>Performance Metrics</Text>
+        <View style={styles.metricsRow}>
+          <TouchableOpacity 
+            style={[styles.metricCard, { backgroundColor: currentTheme.card, borderColor: currentTheme.border }]}
+            onPress={() => router.push('/(tabs)/territory?view=territories')}
+            activeOpacity={0.7}
+          >
+            <Text style={[styles.metricValue, { color: currentTheme.accent }]}>{avgTerritoryPerDay} km²</Text>
+            <Text style={[styles.metricLabel, { color: currentTheme.secondaryText }]}>Avg Territory / Day</Text>
+          </TouchableOpacity>
+          <TouchableOpacity 
+            style={[styles.metricCard, { backgroundColor: currentTheme.card, borderColor: currentTheme.border }]}
+            onPress={() => router.push('/(tabs)/habits')}
+            activeOpacity={0.7}
+          >
+            <Text style={[styles.metricValue, { color: currentTheme.accent }]}>{habitCompletionPercent}%</Text>
+            <Text style={[styles.metricLabel, { color: currentTheme.secondaryText }]}>Habit Completion</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+
       <YearProgressCard year={new Date().getFullYear()} />
 
       <NotesSection 
@@ -254,28 +276,6 @@ export default function HomeScreen() {
         maxValue={Math.max(...spendingChartData.map(d => d.value), 1500)}
         color="#EF4444"
       />
-
-      <View style={styles.performanceSection}>
-        <Text style={[styles.sectionTitle, { color: currentTheme.text }]}>Performance Metrics</Text>
-        <View style={styles.metricsRow}>
-          <TouchableOpacity 
-            style={[styles.metricCard, { backgroundColor: currentTheme.card, borderColor: currentTheme.border }]}
-            onPress={() => router.push('/(tabs)/territory?view=territories')}
-            activeOpacity={0.7}
-          >
-            <Text style={[styles.metricValue, { color: currentTheme.accent }]}>{avgTerritoryPerDay} km²</Text>
-            <Text style={[styles.metricLabel, { color: currentTheme.secondaryText }]}>Avg Territory / Day</Text>
-          </TouchableOpacity>
-          <TouchableOpacity 
-            style={[styles.metricCard, { backgroundColor: currentTheme.card, borderColor: currentTheme.border }]}
-            onPress={() => router.push('/(tabs)/habits')}
-            activeOpacity={0.7}
-          >
-            <Text style={[styles.metricValue, { color: currentTheme.accent }]}>{habitCompletionPercent}%</Text>
-            <Text style={[styles.metricLabel, { color: currentTheme.secondaryText }]}>Habit Completion</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
 
       <InsightCard insight={generateInsight()} />
 

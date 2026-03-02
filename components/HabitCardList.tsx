@@ -351,15 +351,37 @@ const styles = StyleSheet.create({
 
 export default React.memo(HabitCardList, (prevProps, nextProps) => {
   // Custom memo comparison for performance optimization
-  // Only re-render if essential props change
-  return (
-    prevProps.habit.id === nextProps.habit.id &&
-    prevProps.habit.title === nextProps.habit.title &&
-    prevProps.habit.color === nextProps.habit.color &&
-    prevProps.habit.icon === nextProps.habit.icon &&
-    prevProps.habit.streak === nextProps.habit.streak &&
-    prevProps.theme === nextProps.theme &&
-    prevProps.gridShape === nextProps.gridShape &&
-    prevProps.habitLogsMap.size === nextProps.habitLogsMap.size
-  );
+  // ⚡ Only re-render if essential props actually change
+  
+  // 1. Same habit = same card
+  if (prevProps.habit.id !== nextProps.habit.id) return false;
+  
+  // 2. Critical habit fields
+  if (
+    prevProps.habit.title !== nextProps.habit.title ||
+    prevProps.habit.color !== nextProps.habit.color ||
+    prevProps.habit.icon !== nextProps.habit.icon ||
+    prevProps.habit.streak !== nextProps.habit.streak
+  ) return false;
+
+  // 3. Theme change requires re-render
+  if (prevProps.theme !== nextProps.theme || prevProps.gridShape !== nextProps.gridShape) {
+    return false;
+  }
+
+  // 4. ⚡ CRITICAL FIX: Reference equality check is O(1)
+  // Parent should NOT create new Maps on every render
+  // If reference same = data is same
+  if (prevProps.habitLogsMap !== nextProps.habitLogsMap) {
+    return false;
+  }
+
+  // 5. Callback reference changes
+  if (prevProps.onDayPress !== nextProps.onDayPress) return false;
+  if (prevProps.onPress !== nextProps.onPress) return false;
+  if (prevProps.onEdit !== nextProps.onEdit) return false;
+  if (prevProps.onDelete !== nextProps.onDelete) return false;
+
+  // No significant changes
+  return true;
 });

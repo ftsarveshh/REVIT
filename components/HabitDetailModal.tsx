@@ -159,7 +159,8 @@ const CompressedHeatmapGrid = React.memo(function CompressedHeatmapGrid({ habitI
   // ⭐ CRITICAL FIX: Auto-scroll to TODAY (rightmost) on mount and when week offset changes
   // This ensures the current week is always visible on the right side
   useEffect(() => {
-    const scrollTimer = setTimeout(() => {
+    // ⚡ OPTIMIZED: Use requestAnimationFrame instead of setTimeout for instant feedback
+    const frameId = requestAnimationFrame(() => {
       if (gridScrollRef.current) {
         // Scroll grid to the end to show current week (rightmost column) on the right
         // This must happen after render to ensure scroll container dimensions are ready
@@ -169,8 +170,8 @@ const CompressedHeatmapGrid = React.memo(function CompressedHeatmapGrid({ habitI
         // Also scroll month labels to match the grid scroll position
         monthScrollRef.current.scrollToEnd({ animated: false });
       }
-    }, 200); // Reduced delay for faster visual feedback
-    return () => clearTimeout(scrollTimer);
+    });
+    return () => cancelAnimationFrame(frameId);
   }, [weekOffset]); // Re-run when weekOffset changes (every Monday)
 
   // Sync month labels scroll with grid scroll

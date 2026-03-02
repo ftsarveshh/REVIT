@@ -123,8 +123,9 @@ export default forwardRef(function HabitGrid({ habits }: HabitGridProps, ref) {
   const scrollViewRef = useRef<ScrollView>(null);
   const scrollOffsetRef = useRef<number>(0);
 
-  // PERFORMANCE OPTIMIZATION: Convert habitLogs array to Map for O(1) lookups
-  // This prevents the O(n) .find() call inside render loops
+  // ⚡ PERFORMANCE OPTIMIZATION: Memoize habitLogsMap with strict dependency
+  // Map is only recreated when habitLogs array actually changes
+  // This is the SINGLE SOURCE OF TRUTH for habit data
   const habitLogsMap = useMemo(() => {
     const map = new Map<string, any>();
     habitLogs.forEach((log) => {
@@ -133,8 +134,10 @@ export default forwardRef(function HabitGrid({ habits }: HabitGridProps, ref) {
     return map;
   }, [habitLogs]);
 
-  // Sync ordered habits with habits prop
-  useMemo(() => {
+  // ⚡ CRITICAL FIX: Use useEffect to sync orderedHabits, not useMemo
+  // useMemo is for returning values, not for side effects
+  // This prevents state update loops and unnecessary re-renders
+  React.useEffect(() => {
     setOrderedHabits(habits);
   }, [habits]);
 

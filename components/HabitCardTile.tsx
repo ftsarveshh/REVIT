@@ -79,9 +79,9 @@ const HabitCardTile = ({ habit, habitLogsMap, theme, onDayPress, onPress, onEdit
       // If displayedMonth > prevMonth → going forward (left swipe)
       const isGoingBackward = displayedMonth < prevMonth;
       
-      // Animation configuration
-      const ANIMATION_DURATION = 300; // milliseconds
-      const SLIDE_DISTANCE = 80; // pixels of translation
+      // ⚡ OPTIMIZED: Faster animation for snappier feel
+      const ANIMATION_DURATION = 200; // Reduced from 300ms for faster response
+      const SLIDE_DISTANCE = 40; // Reduced from 80px for quicker transitions
       
       // Reset animations to starting position
       animatedTranslateX.setValue(isGoingBackward ? SLIDE_DISTANCE : -SLIDE_DISTANCE);
@@ -208,10 +208,11 @@ const HabitCardTile = ({ habit, habitLogsMap, theme, onDayPress, onPress, onEdit
   // Auto-scroll to show today's or month's rightmost data on the right edge
   useEffect(() => {
     if (scrollViewRef.current) {
-      // Scroll to the end to show today (rightmost column)
-      setTimeout(() => {
+      // ⚡ OPTIMIZED: Use requestAnimationFrame instead of setTimeout
+      const frameId = requestAnimationFrame(() => {
         scrollViewRef.current?.scrollToEnd({ animated: false });
-      }, 100);
+      });
+      return () => cancelAnimationFrame(frameId);
     }
   }, [displayedMonth]);
 
@@ -240,7 +241,7 @@ const HabitCardTile = ({ habit, habitLogsMap, theme, onDayPress, onPress, onEdit
       style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}
       onPress={() => onPress(habit)}
       activeOpacity={0.85}
-      delayPressIn={150}
+      delayPressIn={0}
     >
       <View style={styles.headerRow}>
         <TouchableOpacity
@@ -320,17 +321,36 @@ const HabitCardTile = ({ habit, habitLogsMap, theme, onDayPress, onPress, onEdit
 };
 
 // Custom memo comparison for performance optimization
+// ⚡ OPTIMIZED: Direct reference check for habitLogsMap + streak validation
 const arePropsEqual = (prevProps: HabitCardTileProps, nextProps: HabitCardTileProps): boolean => {
-  return (
-    prevProps.habit.id === nextProps.habit.id &&
-    prevProps.habit.title === nextProps.habit.title &&
-    prevProps.habit.icon === nextProps.habit.icon &&
-    prevProps.habit.color === nextProps.habit.color &&
-    prevProps.habit.streak === nextProps.habit.streak && // ✅ Streak comparison crucial for updates
-    prevProps.habitLogsMap === nextProps.habitLogsMap &&
-    prevProps.theme === nextProps.theme &&
-    prevProps.gridShape === nextProps.gridShape
-  );
+  // 1. Same habit ID = same card instance, check details
+  if (prevProps.habit.id !== nextProps.habit.id) return false;
+  
+  // 2. Critical habit fields
+  if (
+    prevProps.habit.title !== nextProps.habit.title ||
+    prevProps.habit.icon !== nextProps.habit.icon ||
+    prevProps.habit.color !== nextProps.habit.color ||
+    prevProps.habit.streak !== nextProps.habit.streak
+  ) return false;
+
+  // 3. Theme change triggers full re-render
+  if (prevProps.theme !== nextProps.theme || prevProps.gridShape !== nextProps.gridShape) {
+    return false;
+  }
+
+  // 4. ⚡ CRITICAL: Only re-render if habitLogsMap reference changed
+  // This is now O(1) because reference equality is instant
+  // The parent HabitGrid should NOT create new Maps on every render
+  if (prevProps.habitLogsMap !== nextProps.habitLogsMap) {
+    return false;
+  }
+
+  // 5. Callbacks rarely change but check if they do
+  if (prevProps.onDayPress !== nextProps.onDayPress) return false;
+  if (prevProps.onPress !== nextProps.onPress) return false;
+
+  return true;
 };
 
 const MemoizedHabitCardTile = React.memo(HabitCardTile, arePropsEqual);
