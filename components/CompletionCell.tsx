@@ -22,6 +22,7 @@ interface CompletionCellProps {
 }
 
 const CompletionCell = React.memo(({ completed, isToday, size = 10, color = '#FF9800', style, shape = 'rounded_square' }: CompletionCellProps) => {
+CompletionCell.displayName = 'CompletionCell';
   const borderRadius = shape === 'circle' ? size / 2 : Math.round(size / 3);
   
   return (

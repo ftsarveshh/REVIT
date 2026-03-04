@@ -255,7 +255,21 @@ export const [AppProvider, useApp] = createContextHook(() => {
       const [habitsResult, habitLogsResult, transactionsResult, foodLogsResult, runSessionsResult, profileResult, sleepResult, weightProgressResult, notesResult] = results;
 
       if (habitsResult.status === 'fulfilled' && habitsResult.value && habitsResult.value.length > 0) {
-        setHabits(habitsResult.value as any);
+        let loadedHabits = habitsResult.value as any;
+        
+        // Migration: If existing user has more than 15 habits, delete the latest added habits to limit to 15
+        const MAX_HABITS_LIMIT = 15;
+        if (loadedHabits.length > MAX_HABITS_LIMIT) {
+          const excessCount = loadedHabits.length - MAX_HABITS_LIMIT;
+          console.log(`🔄 Migration: User has ${loadedHabits.length} habits. Removing the latest ${excessCount} habit(s) to limit to ${MAX_HABITS_LIMIT}...`);
+          // Remove the excess habits from the end (latest added habits)
+          loadedHabits = loadedHabits.slice(0, MAX_HABITS_LIMIT);
+          // Persist the migrated habits
+          await habitRepo.saveHabits(loadedHabits as HabitDTO[]);
+          console.log(`✅ Migration complete: ${excessCount} habit(s) deleted. Total habits now: ${MAX_HABITS_LIMIT}.`);
+        }
+        
+        setHabits(loadedHabits);
       }
       if (habitLogsResult.status === 'fulfilled' && habitLogsResult.value && habitLogsResult.value.length > 0) {
         setHabitLogs(habitLogsResult.value as any);
@@ -482,8 +496,8 @@ export const [AppProvider, useApp] = createContextHook(() => {
   };
 
   const addHabit = (habit: Habit) => {
-    // Enforce maximum habit limit of 20
-    const MAX_HABITS = 20;
+    // Enforce maximum habit limit of 15
+    const MAX_HABITS = 15;
     if (habits.length >= MAX_HABITS) {
       throw new Error(`Maximum of ${MAX_HABITS} habits allowed. Please delete a habit before adding a new one.`);
     }

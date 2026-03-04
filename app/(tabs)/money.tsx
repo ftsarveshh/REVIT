@@ -182,6 +182,13 @@ export default function MoneyScreen() {
   const totalIncome = transactions.filter(t => t.type === 'income').reduce((sum, t) => sum + t.amount, 0);
   const totalExpense = transactions.filter(t => t.type === 'expense').reduce((sum, t) => sum + t.amount, 0);
 
+  // Check if expression is a single numeric value (no operators)
+  const isSingleValue = (expr: string): boolean => {
+    const trimmed = expr.trim();
+    // Match: single number with optional decimal (e.g., "10" or "10.5")
+    return /^\d+(\.\d+)?$/.test(trimmed);
+  };
+
   const appendToExpression = (value: string) => {
     setExpression(prev => prev + value);
     setIsCalculated(false);
@@ -201,7 +208,24 @@ export default function MoneyScreen() {
 
   const calculateResult = () => {
     try {
-      const sanitized = expression.replace(/×/g, '*').replace(/÷/g, '/');
+      let sanitized = expression.replace(/×/g, '*').replace(/÷/g, '/');
+      
+      // Remove trailing operators (e.g., "10+" becomes "10", "10+-" becomes "10")
+      sanitized = sanitized.trim().replace(/[+\-*/]+$/, '');
+      
+      // If expression is empty after removing trailing operators
+      if (!sanitized) {
+        setResult('Error');
+        setIsCalculated(false);
+        return;
+      }
+      
+      // If it's just a single number after cleanup, return it as-is
+      if (/^\d+(\.\d+)?$/.test(sanitized)) {
+        setResult(sanitized);
+        setIsCalculated(true);
+        return;
+      }
       
       // Safe math expression parser - prevent eval() security vulnerability
       const tokens = sanitized.match(/\d+(\.\d+)?|[+\-*/()]/g);
@@ -222,7 +246,15 @@ export default function MoneyScreen() {
       // Use Function constructor as safer alternative to eval (still sandboxed)
       const calculated = new Function('return ' + sanitized)();
       
-      if (!isFinite(calculated)) {
+      // Check for infinity, NaN, or other invalid results
+      if (!isFinite(calculated) || isNaN(calculated)) {
+        setResult('Error');
+        setIsCalculated(false);
+        return;
+      }
+      
+      // Additional check for division by zero or extreme values
+      if (Math.abs(calculated) > 1e15) {
         setResult('Error');
         setIsCalculated(false);
         return;
@@ -316,8 +348,35 @@ export default function MoneyScreen() {
   };
 
   const saveTransaction = () => {
-    if (!isCalculated || !result || parseFloat(result) <= 0) {
-      showError('Invalid Input', 'Please press = and get a valid result before proceeding.');
+    // Check if we have a single value or a calculated result
+    const hasSingleValue = isSingleValue(expression);
+    const hasCalculatedResult = isCalculated && result;
+    
+    // Check if result is an error from calculator
+    if (result === 'Error') {
+      showError('Invalid Input', 'Please enter a valid calculation.');
+      return;
+    }
+    
+    // If it's not a single value AND not calculated, check for incomplete expression
+    if (!hasSingleValue && !hasCalculatedResult) {
+      // If there's an expression with operators but not calculated, it's incomplete
+      if (expression && !isSingleValue(expression)) {
+        showError('Incomplete Expression', 'Please press = to complete the calculation.');
+        return;
+      }
+      // No expression at all
+      showError('Invalid Input', 'Please enter an amount.');
+      return;
+    }
+
+    // Get the amount to save (either single value or calculated result)
+    const amountToSave = hasSingleValue ? expression : result;
+    const parseAmount = parseFloat(amountToSave);
+
+    // Validate the amount is positive
+    if (!amountToSave || isNaN(parseAmount) || parseAmount <= 0) {
+      showError('Invalid Amount', 'Please enter a valid amount greater than 0.');
       return;
     }
 
@@ -334,7 +393,7 @@ export default function MoneyScreen() {
 
     const payload = {
       id: editTx ? editTx.id : Date.now().toString(),
-      amount: parseFloat(result),
+      amount: parseAmount,
       type: selectedType,
       category: selectedCategory,
       account: selectedAccount,

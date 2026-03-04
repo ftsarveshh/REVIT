@@ -142,7 +142,7 @@ export default forwardRef(function HabitGrid({ habits }: HabitGridProps, ref) {
   }, [habits]);
 
   // Maximum habit limit
-  const MAX_HABITS = 20;
+  const MAX_HABITS = 15;
   const hasReachedLimit = habits.length >= MAX_HABITS;
 
   // Expose openAddModal and toggleReorderMode methods

@@ -192,7 +192,7 @@ export default function NotesSection({ onViewNotesPress, editingNoteFromHistory,
     <View style={[styles.container, { backgroundColor: currentTheme.card, borderColor: currentTheme.border }]}>
       {/* Header with title and view notes button */}
       <View style={styles.headerRow}>
-        <Text style={[styles.title, { color: currentTheme.text }]}>Today's Note</Text>
+        <Text style={[styles.title, { color: currentTheme.text }]}>Today&apos;s Note</Text>
         <TouchableOpacity
           style={[styles.viewNotesButton, { backgroundColor: currentTheme.accent }]}
           onPress={onViewNotesPress}
