@@ -1,5 +1,5 @@
 import { Tabs } from "expo-router";
-import { MapPin, Apple, Home, Wallet, CheckSquare, User } from "lucide-react-native";
+import { MapPin, Apple, Home, Wallet, CheckSquare, Settings } from "lucide-react-native";
 import React from "react";
 import { useApp, THEME_CONFIG } from "@/providers/AppProvider";
 import { TerritoryAnimationProvider } from "@/src/providers/TerritoryAnimationProvider";
@@ -68,10 +68,10 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="profile"
+        name="settings"
         options={{
-          title: "Profile",
-          tabBarIcon: ({ color }) => <User size={24} color={color} />,
+          title: "Settings",
+          tabBarIcon: ({ color }) => <Settings size={24} color={color} />,
         }}
       />
       </Tabs>

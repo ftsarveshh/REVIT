@@ -1,12 +1,15 @@
 import React, { createContext, useContext, useState, useRef } from 'react';
 import { Animated } from 'react-native';
 
-type MenuState = 'collapsed' | 'territory-expanded' | 'calories-expanded';
+type MenuState = 'collapsed' | 'territory-expanded' | 'calories-expanded' | 'money-expanded' | 'habits-expanded' | 'home-expanded';
 
 interface MenuAnimationContextType {
   menuState: MenuState;
   toggleTerritoryExpansion: () => void;
   toggleCaloriesExpansion: () => void;
+  toggleMoneyExpansion: () => void;
+  toggleHabitsExpansion: () => void;
+  toggleHomeExpansion: () => void;
   collapseMenu: () => void;
 }
 
@@ -27,6 +30,24 @@ export function TerritoryAnimationProvider({ children }: { children: React.React
     );
   };
 
+  const toggleMoneyExpansion = () => {
+    setMenuState(current => 
+      current === 'money-expanded' ? 'collapsed' : 'money-expanded'
+    );
+  };
+
+  const toggleHabitsExpansion = () => {
+    setMenuState(current => 
+      current === 'habits-expanded' ? 'collapsed' : 'habits-expanded'
+    );
+  };
+
+  const toggleHomeExpansion = () => {
+    setMenuState(current => 
+      current === 'home-expanded' ? 'collapsed' : 'home-expanded'
+    );
+  };
+
   const collapseMenu = () => {
     setMenuState('collapsed');
   };
@@ -37,6 +58,9 @@ export function TerritoryAnimationProvider({ children }: { children: React.React
         menuState,
         toggleTerritoryExpansion,
         toggleCaloriesExpansion,
+        toggleMoneyExpansion,
+        toggleHabitsExpansion,
+        toggleHomeExpansion,
         collapseMenu,
       }}
     >
