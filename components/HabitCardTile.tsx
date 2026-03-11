@@ -28,9 +28,9 @@ interface HabitCardTileProps {
   gridShape?: 'rounded_square' | 'circle';
 }
 
-const MINI_GRID_ROWS = 5;
+const MINI_GRID_ROWS = 6;
 const MINI_GRID_COLS = 7;
-const MINI_GRID_DAYS = MINI_GRID_ROWS * MINI_GRID_COLS; // 35 days
+const MINI_GRID_DAYS = MINI_GRID_ROWS * MINI_GRID_COLS; // 42 days
 const MINI_CELL_SIZE = 11;
 const CELL_MARGIN = 1.5;
 
@@ -259,7 +259,7 @@ const HabitCardTile = ({ habit, habitLogsMap, theme, onDayPress, onPress, onEdit
           {isTodayCompleted ? (
             <MaterialIcons name="check" size={20} color="#fff" />
           ) : (
-            <MaterialIcons name={habit.icon as any} size={18} color="#fff" />
+            <MaterialIcons name={(habit.icon || 'star') as any} size={18} color="#fff" />
           )}
         </TouchableOpacity>
         <View style={styles.infoCol}>

@@ -1,4 +1,6 @@
 import { getCurrentMonthYear } from '@/utilities/dateUtils';
+import { Transaction, Budget } from '@/providers/AppProvider';
+import { RunSessionDTO, WeightProgressDTO, SleepSessionDTO } from '@/types';
 
 export interface MonthlyIndicatorState {
   month: number;
@@ -50,7 +52,7 @@ export const getCurrentMonthlyIndicatorState = (): MonthlyIndicatorState => {
  * Filters transactions for the current month
  */
 export const getMonthlyTransactions = (
-  transactions: any[],
+  transactions: Transaction[],
   month?: number,
   year?: number
 ) => {
@@ -67,7 +69,7 @@ export const getMonthlyTransactions = (
 /**
  * Calculates monthly income for the given month
  */
-export const getMonthlyIncome = (transactions: any[], month?: number, year?: number) => {
+export const getMonthlyIncome = (transactions: Transaction[], month?: number, year?: number) => {
   const monthlyTxs = getMonthlyTransactions(transactions, month, year);
   return monthlyTxs
     .filter((tx) => tx.type === 'income')
@@ -77,7 +79,7 @@ export const getMonthlyIncome = (transactions: any[], month?: number, year?: num
 /**
  * Calculates monthly expense for the given month
  */
-export const getMonthlyExpense = (transactions: any[], month?: number, year?: number) => {
+export const getMonthlyExpense = (transactions: Transaction[], month?: number, year?: number) => {
   const monthlyTxs = getMonthlyTransactions(transactions, month, year);
   return monthlyTxs
     .filter((tx) => tx.type === 'expense')
@@ -87,7 +89,7 @@ export const getMonthlyExpense = (transactions: any[], month?: number, year?: nu
 /**
  * Calculates net savings for the given month
  */
-export const getMonthlyNetSavings = (transactions: any[], month?: number, year?: number) => {
+export const getMonthlyNetSavings = (transactions: Transaction[], month?: number, year?: number) => {
   const income = getMonthlyIncome(transactions, month, year);
   const expense = getMonthlyExpense(transactions, month, year);
   return income - expense;
@@ -97,7 +99,7 @@ export const getMonthlyNetSavings = (transactions: any[], month?: number, year?:
  * Filters run sessions for the current month
  */
 export const getMonthlyRunSessions = (
-  runSessions: any[],
+  runSessions: RunSessionDTO[],
   month?: number,
   year?: number
 ) => {
@@ -114,7 +116,7 @@ export const getMonthlyRunSessions = (
 /**
  * Calculates total distance for the current month
  */
-export const getMonthlyDistance = (runSessions: any[], month?: number, year?: number) => {
+export const getMonthlyDistance = (runSessions: RunSessionDTO[], month?: number, year?: number) => {
   const monthlySessions = getMonthlyRunSessions(runSessions, month, year);
   return monthlySessions.reduce((sum, session) => sum + session.distance, 0);
 };
@@ -122,7 +124,7 @@ export const getMonthlyDistance = (runSessions: any[], month?: number, year?: nu
 /**
  * Calculates total steps for the current month
  */
-export const getMonthlySteps = (runSessions: any[], month?: number, year?: number) => {
+export const getMonthlySteps = (runSessions: RunSessionDTO[], month?: number, year?: number) => {
   const monthlySessions = getMonthlyRunSessions(runSessions, month, year);
   return monthlySessions.reduce((sum, session) => sum + session.steps, 0);
 };

@@ -6,6 +6,8 @@ import { useAlert } from '@/providers/AlertProvider';
 import { getTodayDate, getCurrentMonthYear, getMonthName, getDaysInMonth, createDateString, formatDateForDisplay, getCurrentDay, getCurrentDateTimeString } from '@/utilities/dateUtils';
 import ExpensesPieChart from '@/components/ExpensesPieChart';
 import { CalculatorKeypad } from '@/components/CalculatorKeypad';
+import { safeEvaluateMath } from '@/utilities/safeMathEvaluator';
+import { CategoryTypedef } from '@/types';
 
 // Account types - 5 account options
 const ACCOUNT_TYPES = [
@@ -17,38 +19,34 @@ const ACCOUNT_TYPES = [
 ];
 
 // Category interface with icon mapping
-interface Category {
-  name: string;
-  icon: any;
-  color: string;
-}
+interface Category extends CategoryTypedef {}
 
 const BUDGET_CATEGORIES_WITH_ICONS: Record<string, Category> = {
-  'Beauty': { name: 'Beauty', icon: Zap, color: '#FF8C42' },
-  'Bills': { name: 'Bills', icon: Lightbulb, color: '#2563EB' },
-  'Car': { name: 'Car', icon: Smartphone, color: '#9333EA' },
-  'Clothing': { name: 'Clothing', icon: ShoppingCart, color: '#8B5CF6' },
-  'Education': { name: 'Education', icon: GraduationCap, color: '#2563EB' },
-  'Entertainment': { name: 'Entertainment', icon: Music, color: '#EC4899' },
-  'Food': { name: 'Food', icon: Utensils, color: '#DC2626' },
-  'Health': { name: 'Health', icon: Pill, color: '#EF4444' },
-  'Home': { name: 'Home', icon: Home, color: '#F97316' },
-  'Shopping': { name: 'Shopping', icon: ShoppingCart, color: '#22C55E' },
-  'Sport': { name: 'Sport', icon: Heart, color: '#10B981' },
-  'Telephone': { name: 'Telephone', icon: Phone, color: '#84CC16' },
-  'Transportation': { name: 'Transportation', icon: Bus, color: '#2563EB' },
-  'Milk': { name: 'Milk', icon: Droplets, color: '#10B981' },
-  'Petrol': { name: 'Petrol', icon: Fuel, color: '#DC2626' },
-  'Saving': { name: 'Saving', icon: PiggyBank, color: '#16A34A' },
+  'Beauty': { name: 'Beauty', icon: Zap, color: '#FF5C3F' },
+  'Bills': { name: 'Bills', icon: Lightbulb, color: '#0052FF' },
+  'Car': { name: 'Car', icon: Smartphone, color: '#8B3FFF' },
+  'Clothing': { name: 'Clothing', icon: ShoppingCart, color: '#9D4FFF' },
+  'Education': { name: 'Education', icon: GraduationCap, color: '#0052FF' },
+  'Entertainment': { name: 'Entertainment', icon: Music, color: '#FF1E7E' },
+  'Food': { name: 'Food', icon: Utensils, color: '#FF2D2D' },
+  'Health': { name: 'Health', icon: Pill, color: '#FF3333' },
+  'Home': { name: 'Home', icon: Home, color: '#FF7A00' },
+  'Shopping': { name: 'Shopping', icon: ShoppingCart, color: '#00E000' },
+  'Sport': { name: 'Sport', icon: Heart, color: '#00C853' },
+  'Telephone': { name: 'Telephone', icon: Phone, color: '#76FF03' },
+  'Transportation': { name: 'Transportation', icon: Bus, color: '#0052FF' },
+  'Milk': { name: 'Milk', icon: Droplets, color: '#00C853' },
+  'Petrol': { name: 'Petrol', icon: Fuel, color: '#FF2D2D' },
+  'Saving': { name: 'Saving', icon: PiggyBank, color: '#00C851' },
 };
 
 const INCOME_CATEGORIES_WITH_ICONS: Record<string, Category> = {
-  'Salary': { name: 'Salary', icon: TrendingUp, color: '#22C55E' },
-  'Freelance': { name: 'Freelance', icon: DollarSign, color: '#3B82F6' },
-  'Business': { name: 'Business', icon: Wallet, color: '#8B5CF6' },
-  'Investment Returns': { name: 'Investment Returns', icon: TrendingUp, color: '#06B6D4' },
-  'Gift': { name: 'Gift', icon: Plus, color: '#EC4899' },
-  'Rent': { name: 'Rent', icon: Home, color: '#F59E0B' },
+  'Salary': { name: 'Salary', icon: TrendingUp, color: '#00E000' },
+  'Freelance': { name: 'Freelance', icon: DollarSign, color: '#0052FF' },
+  'Business': { name: 'Business', icon: Wallet, color: '#8B3FFF' },
+  'Investment Returns': { name: 'Investment Returns', icon: TrendingUp, color: '#00D4FF' },
+  'Gift': { name: 'Gift', icon: Plus, color: '#FF1E7E' },
+  'Rent': { name: 'Rent', icon: Home, color: '#FF7A00' },
   'Other': { name: 'Other', icon: DollarSign, color: '#6B7280' },
 };
 
@@ -66,15 +64,12 @@ export default function MoneyScreen() {
     getBudgetsForCurrentMonth,
     getBudgetForCategory,
     getSpentForCategory,
-    userProfile,
+    currencySymbol,
   } = useApp();
   
   const { showAlert, showSuccess, showError, showConfirm } = useAlert();
   
   const currentTheme = THEME_CONFIG[theme];
-  
-  // Get currency symbol from user profile, default to ₹
-  const currencySymbol = userProfile?.currencySymbol || '₹';
   
   // Use device's current date/time for all operations
   const deviceDate = getTodayDate();
@@ -227,43 +222,17 @@ export default function MoneyScreen() {
         return;
       }
       
-      // Safe math expression parser - prevent eval() security vulnerability
-      const tokens = sanitized.match(/\d+(\.\d+)?|[+\-*/()]/g);
-      if (!tokens || tokens.length === 0) {
+      // Use safe math expression evaluator instead of Function() or eval()
+      try {
+        const calculated = safeEvaluateMath(sanitized);
+        setResult(calculated.toString());
+        setIsCalculated(true);
+      } catch (error) {
         setResult('Error');
         setIsCalculated(false);
-        return;
       }
-      
-      // Verify tokens are safe (only numbers, operators, and parentheses)
-      const isSafe = tokens.every(token => /^(\d+(\.\d+)?|[+\-*/()]|Infinity|NaN)$/.test(token));
-      if (!isSafe) {
-        setResult('Error');
-        setIsCalculated(false);
-        return;
-      }
-      
-      // Use Function constructor as safer alternative to eval (still sandboxed)
-      const calculated = new Function('return ' + sanitized)();
-      
-      // Check for infinity, NaN, or other invalid results
-      if (!isFinite(calculated) || isNaN(calculated)) {
-        setResult('Error');
-        setIsCalculated(false);
-        return;
-      }
-      
-      // Additional check for division by zero or extreme values
-      if (Math.abs(calculated) > 1e15) {
-        setResult('Error');
-        setIsCalculated(false);
-        return;
-      }
-      
-      setResult(calculated.toString());
-      setIsCalculated(true);
     } catch (error) {
-      console.error('Calculation error:', error);
+      console.error('Calculator error:', error);
       setResult('Error');
       setIsCalculated(false);
     }
@@ -830,6 +799,8 @@ export default function MoneyScreen() {
                 onNumberPress={appendToExpression}
                 onOperatorPress={appendToExpression}
                 onBackspace={handleBackspace}
+                onEquals={calculateResult}
+                onClear={clearExpression}
                 currentTheme={currentTheme}
                 styles={styles}
               />
@@ -1837,29 +1808,32 @@ const styles = StyleSheet.create({
   },
   calendarSection: {
     backgroundColor: '#FFFFFF',
-    padding: 16,
+    paddingVertical: 16,
+    paddingHorizontal: 0,
     paddingBottom: 8,
     marginBottom: 4,
   },
   sectionTitle: {
-    fontSize: 16,
+    fontSize: 18,
     fontWeight: '700',
     color: '#111827',
-    marginBottom: 12,
+    marginBottom: 14,
+    paddingHorizontal: 8,
   },
   calendarGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 4,
-    marginBottom: -4,
+    gap: 1,
+    marginBottom: 0,
+    justifyContent: 'space-between',
   },
   calendarDay: {
-    width: '13%',
+    width: '14.1%',
     aspectRatio: 1,
     backgroundColor: '#F8F9FA',
-    borderRadius: 8,
-    padding: 2,
-    paddingHorizontal: 1,
+    borderRadius: 10,
+    padding: 8,
+    paddingHorizontal: 3,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1867,18 +1841,18 @@ const styles = StyleSheet.create({
     borderWidth: 2,
   },
   calendarDate: {
-    fontSize: 11,
-    fontWeight: '600',
+    fontSize: 14,
+    fontWeight: '700',
     color: '#111827',
-    marginBottom: 1,
+    marginBottom: 2,
   },
   calendarIncome: {
-    fontSize: 6.5,
+    fontSize: 9,
     color: '#22C55E',
     fontWeight: '600',
   },
   calendarExpense: {
-    fontSize: 6.5,
+    fontSize: 9,
     color: '#EF4444',
     fontWeight: '600',
   },

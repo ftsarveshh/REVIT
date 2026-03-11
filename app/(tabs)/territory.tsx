@@ -12,8 +12,8 @@ interface Coordinate {
 }
 
 export default function TerritoryScreen() {
-  const { runSessions, addRunSession, userProfile, theme } = useApp();
-  const { showAlert, showError } = useAlert();
+  const { runSessions, addRunSession, theme, distanceUnit, userProfile } = useApp();
+  const { showAlert, showError, showSuccess } = useAlert();
   const { view } = useLocalSearchParams<{ view?: string }>();
   const currentTheme = THEME_CONFIG[theme];
   
@@ -150,7 +150,11 @@ export default function TerritoryScreen() {
       }, 1000);
 
       if (Platform.OS !== 'web') {
-        startGPSTracking();
+        // Start GPS tracking and handle any errors
+        startGPSTracking().catch((error) => {
+          console.error('Failed to start GPS tracking:', error);
+          showError('GPS Error', 'Could not start GPS tracking. Check your permissions.');
+        });
       }
     } else {
       if (intervalRef.current) {
@@ -226,19 +230,52 @@ export default function TerritoryScreen() {
   };
 
   const saveRun = async () => {
+    // Validation
+    if (duration <= 0) {
+      showError('Invalid Run', 'Duration must be greater than 0');
+      return;
+    }
+
+    if (distance < 0 || !isFinite(distance)) {
+      showError('Invalid Distance', 'Distance value is invalid');
+      return;
+    }
+
+    if (steps < 0 || !isFinite(steps)) {
+      showError('Invalid Steps', 'Steps value is invalid');
+      return;
+    }
+
+    if (calories < 0 || !isFinite(calories)) {
+      showError('Invalid Calories', 'Calories value is invalid');
+      return;
+    }
+
+    // Validate minimum distance for outdoor runs
+    if (mapView === 'trail' && distance > 0 && distance < 0.1 && gpsCoordinates.length === 0) {
+      showError('Invalid Run', 'Run distance too short or no GPS data. Please try again.');
+      return;
+    }
+
     const newRun = {
       id: Date.now().toString(),
       distance: parseFloat(distance.toFixed(2)),
-      steps,
+      steps: Math.round(steps),
       calories: Math.round(calories),
       duration,
       date: new Date().toISOString(),
       gpsCoordinates: gpsCoordinates.map(c => ({ lat: c.latitude, lng: c.longitude })),
     };
     
-    await addRunSession(newRun as any);
-    setShowSummary(false);
-    resetRunStats();
+    try {
+      await addRunSession(newRun as any);
+      showSuccess('Run Saved', `${distance.toFixed(2)} km completed!`);
+      setShowSummary(false);
+      resetRunStats();
+    } catch (error) {
+      showError('Save Failed', 'Could not save run. Please try again.');
+      console.error('Error saving run:', error);
+    }
   };
 
   const resetRunStats = () => {

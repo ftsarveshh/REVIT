@@ -203,6 +203,20 @@ export default function SleepTrackerCard({
       return;
     }
 
+    // Validate that bedTime is before wakeTime
+    const bedHour = parseInt(bedTime.split(':')[0]);
+    const bedMinute = parseInt(bedTime.split(':')[1]);
+    const wakeHour = parseInt(wakeTime.split(':')[0]);
+    const wakeMinute = parseInt(wakeTime.split(':')[1]);
+    
+    const bedTotalMinutes = bedHour * 60 + bedMinute;
+    const wakeTotalMinutes = wakeHour * 60 + wakeMinute;
+    
+    if (bedTotalMinutes >= wakeTotalMinutes) {
+      showNotification('Wake time must be after bed time', 'error');
+      return;
+    }
+
     try {
       const duration = calculateDuration(bedTime, wakeTime);
 

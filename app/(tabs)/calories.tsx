@@ -75,33 +75,60 @@ export default function CaloriesScreen() {
   };
 
   const addCustomFood = () => {
-    if (newFood.name && newFood.calories) {
-      if (editingFoodId) {
-        // Update existing food
-        updateFoodLog(editingFoodId, {
-          name: newFood.name,
-          calories: parseFloat(newFood.calories),
-          protein: parseFloat(newFood.protein) || 0,
-          carbs: parseFloat(newFood.carbs) || 0,
-          fat: parseFloat(newFood.fat) || 0,
-        });
-        setEditingFoodId(null);
-      } else {
-        // Add new food
-        const food = {
-          id: Date.now().toString(),
-          name: newFood.name,
-          calories: parseFloat(newFood.calories),
-          protein: parseFloat(newFood.protein) || 0,
-          carbs: parseFloat(newFood.carbs) || 0,
-          fat: parseFloat(newFood.fat) || 0,
-          date: getTodayDate(),
-        };
-        addFoodLog(food);
-      }
-      setNewFood({ name: '', calories: '', protein: '', carbs: '', fat: '' });
-      setShowAddModal(false);
+    // Validation
+    if (!newFood.name || !newFood.name.trim()) {
+      alert('Please enter a food name');
+      return;
     }
+
+    if (!newFood.calories || isNaN(parseFloat(newFood.calories))) {
+      alert('Please enter a valid calorie value');
+      return;
+    }
+
+    const calories = parseFloat(newFood.calories);
+    const protein = parseFloat(newFood.protein) || 0;
+    const carbs = parseFloat(newFood.carbs) || 0;
+    const fat = parseFloat(newFood.fat) || 0;
+
+    // Validate calorie value
+    if (calories <= 0 || calories > 10000) {
+      alert('Calories must be between 1 and 10000');
+      return;
+    }
+
+    // Validate macros don't exceed calories
+    const macroCalories = (protein * 4) + (carbs * 4) + (fat * 9);
+    if (macroCalories > (calories * 1.2)) { // Allow 20% variance
+      alert('Total macronutrients exceed calorie value. Please adjust.');
+      return;
+    }
+
+    if (editingFoodId) {
+      // Update existing food
+      updateFoodLog(editingFoodId, {
+        name: newFood.name,
+        calories: calories,
+        protein: protein,
+        carbs: carbs,
+        fat: fat,
+      });
+      setEditingFoodId(null);
+    } else {
+      // Add new food
+      const food = {
+        id: Date.now().toString(),
+        name: newFood.name,
+        calories: calories,
+        protein: protein,
+        carbs: carbs,
+        fat: fat,
+        date: getTodayDate(),
+      };
+      addFoodLog(food);
+    }
+    setNewFood({ name: '', calories: '', protein: '', carbs: '', fat: '' });
+    setShowAddModal(false);
   };
 
   const removeFood = (foodId: string) => {
@@ -918,20 +945,22 @@ const styles = StyleSheet.create({
   
   calendarSection: {
     backgroundColor: '#FFFFFF',
-    padding: 16,
+    paddingVertical: 16,
+    paddingHorizontal: 0,
     marginBottom: 8,
   },
   calendarGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 4,
+    gap: 1,
+    justifyContent: 'space-between',
   },
   calendarDay: {
-    width: '13%',
+    width: '14.1%',
     aspectRatio: 1,
     backgroundColor: '#F8F9FA',
-    borderRadius: 8,
-    padding: 4,
+    borderRadius: 10,
+    padding: 10,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
@@ -940,12 +969,12 @@ const styles = StyleSheet.create({
     borderWidth: 2,
   },
   calendarDate: {
-    fontSize: 12,
-    fontWeight: '600',
-    marginBottom: 2,
+    fontSize: 15,
+    fontWeight: '700',
+    marginBottom: 3,
   },
   calendarCalories: {
-    fontSize: 8,
+    fontSize: 11,
     fontWeight: '600',
   },
   dayCalorieCard: {

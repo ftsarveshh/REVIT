@@ -37,22 +37,16 @@ export default function HomeScreen() {
     getTodayFoodLogs,
     runSessions,
     sleepSessions,
-    userProfile,
     theme,
     addSleepSession,
     updateSleepSession,
     removeSleepSession,
     getTodayCompletedHabitsCount,
+    currencySymbol,
+    distanceUnit,
+    userProfile,
   } = useApp();
   const currentTheme = THEME_CONFIG[theme];
-
-  // Get currency symbol from user profile, default to ₹
-  const currencySymbol = userProfile?.currencySymbol || '₹';
-
-  // Debug: Log sleep sessions when they change
-  useEffect(() => {
-    // console.log('Sleep sessions updated:', sleepSessions);
-  }, [sleepSessions]);
 
   const completedHabitsData = getTodayCompletedHabitsCount();
   const completedHabits = completedHabitsData.completed;

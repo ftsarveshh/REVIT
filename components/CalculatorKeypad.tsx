@@ -1,20 +1,7 @@
 import React from 'react';
 import { View, TouchableOpacity, Text } from 'react-native';
+import { CalculatorKeypadProps } from '@/types';
 
-
-interface CalculatorKeypadProps {
-  onNumberPress: (value: string) => void;
-  onOperatorPress: (value: string) => void;
-  onBackspace: () => void;
-  currentTheme: {
-    accent: string;
-    card: string;
-    border: string;
-    text: string;
-    tertiaryBackground: string;
-  };
-  styles: any;
-}
 
 export const CalculatorKeypad: React.FC<CalculatorKeypadProps> = ({
   onNumberPress,

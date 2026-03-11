@@ -205,6 +205,12 @@ export const [AppProvider, useApp] = createContextHook(() => {
   const [notes, setNotes] = useState<Note[]>([]);
   const [theme, setTheme] = useState<ThemeType>('dark');
   const [gridShape, setGridShape] = useState<'rounded_square' | 'circle'>('rounded_square');
+  
+  // Settings State
+  const [temperatureUnit, setTemperatureUnit] = useState<'C' | 'F'>('C');
+  const [distanceUnit, setDistanceUnit] = useState<'km' | 'miles'>('km');
+  const [weightUnit, setWeightUnit] = useState<'kg' | 'lbs'>('kg');
+  const [currencySymbol, setCurrencySymbol] = useState<'₹' | '$' | '€' | '¥' | '£'>('$');
   const [userProfile, setUserProfile] = useState<UserProfile>({
     name: 'John Doe',
     email: 'john.doe@example.com',
@@ -238,6 +244,30 @@ export const [AppProvider, useApp] = createContextHook(() => {
         setGridShape(savedGridShape as 'rounded_square' | 'circle');
       }
 
+      // Load Temperature Unit
+      const savedTemperatureUnit = await AsyncStorage.getItem('temperatureUnit');
+      if (savedTemperatureUnit && ['C', 'F'].includes(savedTemperatureUnit)) {
+        setTemperatureUnit(savedTemperatureUnit as 'C' | 'F');
+      }
+
+      // Load Distance Unit
+      const savedDistanceUnit = await AsyncStorage.getItem('distanceUnit');
+      if (savedDistanceUnit && ['km', 'miles'].includes(savedDistanceUnit)) {
+        setDistanceUnit(savedDistanceUnit as 'km' | 'miles');
+      }
+
+      // Load Weight Unit
+      const savedWeightUnit = await AsyncStorage.getItem('weightUnit');
+      if (savedWeightUnit && ['kg', 'lbs'].includes(savedWeightUnit)) {
+        setWeightUnit(savedWeightUnit as 'kg' | 'lbs');
+      }
+
+      // Load Currency Symbol
+      const savedCurrencySymbol = await AsyncStorage.getItem('currencySymbol');
+      if (savedCurrencySymbol && ['₹', '$', '€', '¥', '£'].includes(savedCurrencySymbol)) {
+        setCurrencySymbol(savedCurrencySymbol as '₹' | '$' | '€' | '¥' | '£');
+      }
+
       // Load from mock repositories (AsyncStorage under the hood) with individual error handling
       const results = await Promise.allSettled([
         habitRepo.getHabits(),
@@ -254,55 +284,88 @@ export const [AppProvider, useApp] = createContextHook(() => {
       // Process results safely
       const [habitsResult, habitLogsResult, transactionsResult, foodLogsResult, runSessionsResult, profileResult, sleepResult, weightProgressResult, notesResult] = results;
 
-      if (habitsResult.status === 'fulfilled' && habitsResult.value && habitsResult.value.length > 0) {
-        let loadedHabits = habitsResult.value as any;
-        
-        // Migration: If existing user has more than 15 habits, delete the latest added habits to limit to 15
-        const MAX_HABITS_LIMIT = 15;
-        if (loadedHabits.length > MAX_HABITS_LIMIT) {
-          const excessCount = loadedHabits.length - MAX_HABITS_LIMIT;
-          console.log(`🔄 Migration: User has ${loadedHabits.length} habits. Removing the latest ${excessCount} habit(s) to limit to ${MAX_HABITS_LIMIT}...`);
-          // Remove the excess habits from the end (latest added habits)
-          loadedHabits = loadedHabits.slice(0, MAX_HABITS_LIMIT);
-          // Persist the migrated habits
-          await habitRepo.saveHabits(loadedHabits as HabitDTO[]);
-          console.log(`✅ Migration complete: ${excessCount} habit(s) deleted. Total habits now: ${MAX_HABITS_LIMIT}.`);
+      if (habitsResult.status === 'fulfilled' && habitsResult.value) {
+        if (habitsResult.value && habitsResult.value.length > 0) {
+          let loadedHabits = habitsResult.value as any;
+          
+          // Migration: If existing user has more than 15 habits, delete the latest added habits to limit to 15
+          const MAX_HABITS_LIMIT = 15;
+          if (loadedHabits.length > MAX_HABITS_LIMIT) {
+            const excessCount = loadedHabits.length - MAX_HABITS_LIMIT;
+            console.log(`🔄 Migration: User has ${loadedHabits.length} habits. Removing the latest ${excessCount} habit(s) to limit to ${MAX_HABITS_LIMIT}...`);
+            // Remove the excess habits from the end (latest added habits)
+            loadedHabits = loadedHabits.slice(0, MAX_HABITS_LIMIT);
+            // Persist the migrated habits
+            try {
+              await habitRepo.saveHabits(loadedHabits as HabitDTO[]);
+              console.log(`✅ Migration complete: ${excessCount} habit(s) deleted. Total habits now: ${MAX_HABITS_LIMIT}.`);
+            } catch (error) {
+              console.error('Failed to save migrated habits:', error);
+            }
+          }
+          
+          setHabits(loadedHabits);
+        } else {
+          setHabits([]);
         }
-        
-        setHabits(loadedHabits);
-      }
-      if (habitLogsResult.status === 'fulfilled' && habitLogsResult.value && habitLogsResult.value.length > 0) {
-        setHabitLogs(habitLogsResult.value as any);
-      }
-      if (transactionsResult.status === 'fulfilled' && transactionsResult.value && transactionsResult.value.length > 0) {
-        setTransactions(transactionsResult.value as any);
-      }
-      if (foodLogsResult.status === 'fulfilled' && foodLogsResult.value && foodLogsResult.value.length > 0) {
-        setFoodLogs(foodLogsResult.value as any);
-      }
-      if (runSessionsResult.status === 'fulfilled' && runSessionsResult.value && runSessionsResult.value.length > 0) {
-        setRunSessions(runSessionsResult.value as any);
-      }
-      if (profileResult.status === 'fulfilled' && profileResult.value) {
-        setUserProfile(profileResult.value as any);
-      }
-      if (sleepResult.status === 'fulfilled' && sleepResult.value && sleepResult.value.length > 0) {
-        setSleepSessions(sleepResult.value as any);
-      }
-      if (weightProgressResult.status === 'fulfilled' && weightProgressResult.value && weightProgressResult.value.length > 0) {
-        setWeightProgress(weightProgressResult.value);
-      }
-      if (notesResult.status === 'fulfilled' && notesResult.value && notesResult.value.length > 0) {
-        setNotes(notesResult.value as any);
+      } else if (habitsResult.status === 'rejected') {
+        console.warn('Failed to load habits:', habitsResult.reason);
+        setHabits([]);
       }
 
-      // Log any rejected promises for debugging
-      results.forEach((result, index) => {
-        if (result.status === 'rejected') {
-          const dataTypes = ['habits', 'habitLogs', 'transactions', 'foodLogs', 'runSessions', 'profile', 'sleep', 'weightProgress', 'notes'];
-          console.warn(`Failed to load ${dataTypes[index]}:`, result.reason);
-        }
-      });
+      if (habitLogsResult.status === 'fulfilled' && habitLogsResult.value) {
+        setHabitLogs(habitLogsResult.value && habitLogsResult.value.length > 0 ? habitLogsResult.value as any : []);
+      } else if (habitLogsResult.status === 'rejected') {
+        console.warn('Failed to load habit logs:', habitLogsResult.reason);
+        setHabitLogs([]);
+      }
+
+      if (transactionsResult.status === 'fulfilled' && transactionsResult.value) {
+        setTransactions(transactionsResult.value && transactionsResult.value.length > 0 ? transactionsResult.value as any : []);
+      } else if (transactionsResult.status === 'rejected') {
+        console.warn('Failed to load transactions:', transactionsResult.reason);
+        setTransactions([]);
+      }
+
+      if (foodLogsResult.status === 'fulfilled' && foodLogsResult.value) {
+        setFoodLogs(foodLogsResult.value && foodLogsResult.value.length > 0 ? foodLogsResult.value as any : []);
+      } else if (foodLogsResult.status === 'rejected') {
+        console.warn('Failed to load food logs:', foodLogsResult.reason);
+        setFoodLogs([]);
+      }
+
+      if (runSessionsResult.status === 'fulfilled' && runSessionsResult.value) {
+        setRunSessions(runSessionsResult.value && runSessionsResult.value.length > 0 ? runSessionsResult.value as any : []);
+      } else if (runSessionsResult.status === 'rejected') {
+        console.warn('Failed to load run sessions:', runSessionsResult.reason);
+        setRunSessions([]);
+      }
+
+      if (profileResult.status === 'fulfilled' && profileResult.value) {
+        setUserProfile(profileResult.value as any);
+      } else if (profileResult.status === 'rejected') {
+        console.warn('Failed to load profile:', profileResult.reason);
+      }
+
+      if (sleepResult.status === 'fulfilled' && sleepResult.value) {
+        setSleepSessions(sleepResult.value && sleepResult.value.length > 0 ? sleepResult.value as any : []);
+      } else if (sleepResult.status === 'rejected') {
+        console.warn('Failed to load sleep sessions:', sleepResult.reason);
+        setSleepSessions([]);
+      }
+
+      if (weightProgressResult.status === 'fulfilled' && weightProgressResult.value) {
+        setWeightProgress(weightProgressResult.value && weightProgressResult.value.length > 0 ? weightProgressResult.value : []);
+      } else if (weightProgressResult.status === 'rejected') {
+        console.warn('Failed to load weight progress:', weightProgressResult.reason);
+      }
+
+      if (notesResult.status === 'fulfilled' && notesResult.value) {
+        setNotes(notesResult.value && notesResult.value.length > 0 ? notesResult.value as any : []);
+      } else if (notesResult.status === 'rejected') {
+        console.warn('Failed to load notes:', notesResult.reason);
+        setNotes([]);
+      }
 
       // Check if money reminder should be shown
       try {
@@ -948,6 +1011,27 @@ export const [AppProvider, useApp] = createContextHook(() => {
     await AsyncStorage.setItem('gridShape', shape);
   };
 
+  // Settings Update Functions
+  const setAppTemperatureUnit = async (unit: 'C' | 'F') => {
+    setTemperatureUnit(unit);
+    await AsyncStorage.setItem('temperatureUnit', unit);
+  };
+
+  const setAppDistanceUnit = async (unit: 'km' | 'miles') => {
+    setDistanceUnit(unit);
+    await AsyncStorage.setItem('distanceUnit', unit);
+  };
+
+  const setAppWeightUnit = async (unit: 'kg' | 'lbs') => {
+    setWeightUnit(unit);
+    await AsyncStorage.setItem('weightUnit', unit);
+  };
+
+  const setAppCurrencySymbol = async (symbol: '₹' | '$' | '€' | '¥' | '£') => {
+    setCurrencySymbol(symbol);
+    await AsyncStorage.setItem('currencySymbol', symbol);
+  };
+
   const addWeightProgress = async (weight: number, notes?: string) => {
     const bmi = calculateBMI(weight);
     const entry = await weightProgressRepo.add({
@@ -1285,5 +1369,14 @@ export const [AppProvider, useApp] = createContextHook(() => {
     getNotesByDateRange,
     getTodayNotes,
     getLast6MonthsNotes,
+    // Settings
+    temperatureUnit,
+    distanceUnit,
+    weightUnit,
+    currencySymbol,
+    setAppTemperatureUnit,
+    setAppDistanceUnit,
+    setAppWeightUnit,
+    setAppCurrencySymbol,
   };
 });

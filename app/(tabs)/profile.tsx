@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Modal, Switch, ActivityIndicator } from 'react-native';
-import { User, Mail, Calendar, Edit2, Weight, Moon, Sun, ChevronRight, TrendingUp, Flame, Zap, Heart, Droplet, Utensils, Check, Settings, Smartphone, Watch, LogOut, Trash2, Zap as NotificationIcon, DollarSign, Download, FileText } from 'lucide-react-native';
+import { User, Mail, Calendar, Edit2, Weight, Moon, Sun, ChevronRight, TrendingUp, Flame, Zap, Heart, Droplet, Utensils, Check, Smartphone, Watch, LogOut, Trash2, Zap as NotificationIcon, DollarSign, Download, FileText } from 'lucide-react-native';
 import { useApp, THEME_CONFIG, ThemeType } from '@/providers/AppProvider';
 import { useAlert } from '@/providers/AlertProvider';
 import ProgressCard from '@/components/ProgressCard';
@@ -29,6 +29,15 @@ export default function ProfileScreen() {
     getMoneyTablePreview,
     gridShape,
     setHabitGridShape,
+    // Settings from AppProvider
+    temperatureUnit,
+    distanceUnit,
+    weightUnit,
+    currencySymbol,
+    setAppTemperatureUnit,
+    setAppDistanceUnit,
+    setAppWeightUnit,
+    setAppCurrencySymbol,
   } = useApp();
   
   const { showAlert, showSuccess, showError, showInfo, showConfirm } = useAlert();
@@ -77,7 +86,6 @@ export default function ProfileScreen() {
   const [showGoalTimeline, setShowGoalTimeline] = useState(false);
   const [showGenderDropdown, setShowGenderDropdown] = useState(false);
   const [showActivityDropdown, setShowActivityDropdown] = useState(false);
-  const [showSettingsMenu, setShowSettingsMenu] = useState(false);
   const [showMainSettings, setShowMainSettings] = useState(false);
   const [showAppIntegrations, setShowAppIntegrations] = useState(false);
   const [showDeviceIntegration, setShowDeviceIntegration] = useState(false);
@@ -107,13 +115,13 @@ export default function ProfileScreen() {
   });
 
   const [unitsSettings, setUnitsSettings] = useState({
-    temperature: 'C' as 'C' | 'F',
-    distance: 'km' as 'km' | 'miles',
-    weight: 'kg' as 'kg' | 'lbs',
+    temperature: temperatureUnit as 'C' | 'F',
+    distance: distanceUnit as 'km' | 'miles',
+    weight: weightUnit as 'kg' | 'lbs',
   });
 
   const [currencySettings, setCurrencySettings] = useState({
-    symbol: (profileData?.currencySymbol || '₹') as '₹' | '$' | '€' | '¥' | '£',
+    symbol: currencySymbol as '₹' | '$' | '€' | '¥' | '£',
   });
 
   const [notificationSettings, setNotificationSettings] = useState({
@@ -355,9 +363,6 @@ export default function ProfileScreen() {
         <View style={styles.headerActions}>
           <TouchableOpacity style={[styles.editButton, { backgroundColor: currentTheme.card }]} onPress={openEditModal}>
             <Edit2 size={20} color={currentTheme.accent} />
-          </TouchableOpacity>
-          <TouchableOpacity style={[styles.settingsButton, { backgroundColor: currentTheme.card }]} onPress={() => setShowSettingsMenu(true)}>
-            <Settings size={20} color={currentTheme.accent} />
           </TouchableOpacity>
         </View>
       </View>
@@ -1147,78 +1152,6 @@ export default function ProfileScreen() {
               </View>
             </ScrollView>
           </View>
-        </View>
-      </Modal>
-
-      {/* Settings Menu Modal - Opens main settings */}
-      <Modal
-        visible={showSettingsMenu}
-        animationType="fade"
-        transparent
-        onRequestClose={() => setShowSettingsMenu(false)}
-      >
-        <View style={[styles.settingsMenuOverlay, { backgroundColor: 'rgba(0, 0, 0, 0.3)' }]}>
-          <TouchableOpacity 
-            style={styles.settingsMenuTouchable}
-            activeOpacity={1}
-            onPress={() => setShowSettingsMenu(false)}
-          >
-            <View style={[styles.settingsMenuContainer, { backgroundColor: currentTheme.card, borderColor: currentTheme.border }]}>
-              <TouchableOpacity 
-                style={styles.settingsMenuItem}
-                onPress={() => {
-                  setShowMainSettings(true);
-                  setShowSettingsMenu(false);
-                }}
-              >
-                <View style={styles.settingsMenuIconContainer}>
-                  <Settings size={18} color={currentTheme.accent} />
-                </View>
-                <Text style={[styles.settingsMenuItemText, { color: currentTheme.text }]}>All Settings</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity 
-                style={styles.settingsMenuItem}
-                onPress={() => {
-                  setShowThemeModal(true);
-                  setShowSettingsMenu(false);
-                }}
-              >
-                <View style={styles.settingsMenuIconContainer}>
-                  {theme === 'light' ? <Sun size={18} color={currentTheme.accent} /> : <Moon size={18} color={currentTheme.accent} />}
-                </View>
-                <Text style={[styles.settingsMenuItemText, { color: currentTheme.text }]}>
-                  {theme === 'light' ? 'Light' : 'Dark'} Theme
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity 
-                style={styles.settingsMenuItem}
-                onPress={() => {
-                  setShowEditModal(true);
-                  setShowSettingsMenu(false);
-                }}
-              >
-                <View style={styles.settingsMenuIconContainer}>
-                  <Edit2 size={18} color={currentTheme.accent} />
-                </View>
-                <Text style={[styles.settingsMenuItemText, { color: currentTheme.text }]}>Edit Profile</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity 
-                style={[styles.settingsMenuItem, styles.settingsMenuItemLast]}
-                onPress={() => {
-                  showInfo('Help & Support', 'For assistance, please contact support@app.com');
-                  setShowSettingsMenu(false);
-                }}
-              >
-                <View style={styles.settingsMenuIconContainer}>
-                  <ChevronRight size={18} color={currentTheme.accent} />
-                </View>
-                <Text style={[styles.settingsMenuItemText, { color: currentTheme.text }]}>Help & Support</Text>
-              </TouchableOpacity>
-            </View>
-          </TouchableOpacity>
         </View>
       </Modal>
 
@@ -2029,18 +1962,6 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   editButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 3,
-    elevation: 2,
-  },
-  settingsButton: {
     width: 40,
     height: 40,
     borderRadius: 20,
@@ -3037,48 +2958,6 @@ const styles = StyleSheet.create({
   },
   dropdownItemText: {
     fontSize: 14,
-  },
-  // Settings Menu Styles
-  settingsMenuOverlay: {
-    flex: 1,
-    justifyContent: 'flex-start',
-    alignItems: 'flex-end',
-  },
-  settingsMenuTouchable: {
-    width: '100%',
-    height: '100%',
-  },
-  settingsMenuContainer: {
-    borderRadius: 12,
-    marginTop: 100,
-    marginRight: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 5,
-    overflow: 'hidden',
-    minWidth: 150,
-  },
-  settingsMenuItem: {
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderBottomWidth: 1,
-  },
-  settingsMenuItemLast: {
-    borderBottomWidth: 0,
-  },
-  settingsMenuIconContainer: {
-    marginRight: 10,
-    width: 20,
-    alignItems: 'center',
-  },
-  settingsMenuItemText: {
-    fontSize: 14,
-    fontWeight: '500',
-    flex: 1,
   },
   // Main Settings Modal Styles
   settingsModalContainer: {

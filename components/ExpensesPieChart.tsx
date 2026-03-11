@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import Svg, { Circle, Path, Text as SvgText, Line } from 'react-native-svg';
+import { ChartPressEvent } from '@/types';
 
 interface PieChartData {
   label: string;
@@ -31,6 +32,9 @@ const ExpensesPieChart: React.FC<ExpensesPieChartProps> = ({
   const center = radius;
   const externalLabelRadius = radius * 1.15; // Distance for external labels
   const lineEndRadius = radius * 0.85; // Where the line connects to slice
+
+  // Check if single slice (100% scenario)
+  const isSingleSlice = data.length === 1;
 
   // Calculate pie slices
   let currentAngle = -Math.PI / 2; // Start from top
@@ -83,7 +87,7 @@ const ExpensesPieChart: React.FC<ExpensesPieChartProps> = ({
   });
 
   // Function to determine which slice was clicked
-  const handleChartPress = (event: any) => {
+  const handleChartPress = (event: ChartPressEvent) => {
     const { locationX, locationY } = event.nativeEvent;
     
     // Calculate offset from center (accounting for SVG viewBox offset)
@@ -157,29 +161,33 @@ const ExpensesPieChart: React.FC<ExpensesPieChartProps> = ({
             activeOpacity={1}
           >
             <Svg width={size + 60} height={size + 60} viewBox={`-30 -30 ${size + 60} ${size + 60}`} pointerEvents="none">
+              {/* Background circle for single slice - full colored ring */}
+              {isSingleSlice && slices.length > 0 && (
+                <Circle
+                  cx={center}
+                  cy={center}
+                  r={radius}
+                  fill={slices[0].color}
+                  opacity="1"
+                />
+              )}
+
               {/* Pie slices */}
               {slices.map((slice) => (
                 <Path
                   key={slice.index}
                   d={slice.path}
                   fill={slice.color}
-                  stroke={theme.secondaryBackground}
-                  strokeWidth="2"
-                  opacity="0.9"
+                  stroke={isSingleSlice ? "none" : theme.secondaryBackground}
+                  strokeWidth={isSingleSlice ? "0" : "1.5"}
+                  opacity="1"
                 />
               ))}
 
-              {/* Center circle for donut effect */}
-              <Circle
-                cx={center}
-                cy={center}
-                r={radius * 0.35}
-                fill={theme.card}
-              />
-
               {/* Labels: Inside for large slices, Outside with line for small slices */}
               {slices.map((slice) => {
-                const isSmallSlice = slice.percentage < 10;
+                // For single slice, always show inside regardless of size
+                const isSmallSlice = !isSingleSlice && slice.percentage < 10;
                 const showLabel = true; // Show all labels now
 
                 if (!showLabel) return null;
@@ -228,13 +236,13 @@ const ExpensesPieChart: React.FC<ExpensesPieChartProps> = ({
                     </React.Fragment>
                   );
                 } else {
-                  // Large slice: show label inside
+                  // Large slice or single slice: show label inside
                   return (
                     <React.Fragment key={`text-${slice.index}`}>
                       <SvgText
                         x={slice.labelX}
                         y={slice.labelY - 6}
-                        fontSize="12"
+                        fontSize={isSingleSlice ? "16" : "12"}
                         fontWeight="700"
                         fill="#FFFFFF"
                         textAnchor="middle"
@@ -244,7 +252,7 @@ const ExpensesPieChart: React.FC<ExpensesPieChartProps> = ({
                       <SvgText
                         x={slice.labelX}
                         y={slice.labelY + 8}
-                        fontSize="12"
+                        fontSize={isSingleSlice ? "14" : "12"}
                         fontWeight="700"
                         fill="#FFFFFF"
                         textAnchor="middle"

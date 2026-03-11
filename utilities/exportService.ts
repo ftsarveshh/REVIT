@@ -2,6 +2,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Transaction, Budget } from '@/providers/AppProvider';
 import { Alert, Platform } from 'react-native';
+import { SharingModule } from '@/types';
 
 // Type definitions for expo modules
 type FileSystemModule = typeof FileSystem & { 
@@ -10,7 +11,7 @@ type FileSystemModule = typeof FileSystem & {
 };
 
 // Optional import with fallback for expo-sharing
-let Sharing: any = null;
+let Sharing: SharingModule | null = null;
 try {
   Sharing = require('expo-sharing');
 } catch (e) {
