@@ -142,6 +142,10 @@ export function AnimatedTabBar(props: BottomTabBarProps) {
     CALORIES_EXPANDED_ITEMS.map(() => new Animated.Value(40))
   ).current;
 
+  // Animation values for Calories button (position 1) when it needs to animate with other siblings
+  const caloriesAnimOpacityValue = useRef(new Animated.Value(1)).current;
+  const caloriesAnimTranslateYValue = useRef(new Animated.Value(0)).current;
+
   // Animation values for Money expanded items (5 items: Analysis (0), Budget (1), Transactions (2), Spendings (3), Back (4))
   const moneyExpandedOpacityValues = useRef(
     MONEY_EXPANDED_ITEMS.map(() => new Animated.Value(0))
@@ -186,6 +190,8 @@ export function AnimatedTabBar(props: BottomTabBarProps) {
     middleItemTranslateYValues.forEach(val => val.stopAnimation());
     caloriesExpandedOpacityValues.forEach(val => val.stopAnimation());
     caloriesExpandedTranslateYValues.forEach(val => val.stopAnimation());
+    caloriesAnimOpacityValue.stopAnimation();
+    caloriesAnimTranslateYValue.stopAnimation();
     moneyExpandedOpacityValues.forEach(val => val.stopAnimation());
     moneyExpandedTranslateYValues.forEach(val => val.stopAnimation());
     territoryAnimOutOpacityValue.stopAnimation();
@@ -236,6 +242,20 @@ export function AnimatedTabBar(props: BottomTabBarProps) {
           }),
         ]).start();
       });
+
+      // Animate OUT Calories button (at position 1)
+      Animated.parallel([
+        Animated.timing(caloriesAnimOpacityValue, {
+          toValue: 0,
+          duration: 300,
+          useNativeDriver: false,
+        }),
+        Animated.timing(caloriesAnimTranslateYValue, {
+          toValue: 40,
+          duration: 300,
+          useNativeDriver: false,
+        }),
+      ]).start();
 
       // Animate IN Territory expanded items
       TERRITORY_EXPANDED_ITEMS.forEach((_, index) => {
@@ -354,6 +374,20 @@ export function AnimatedTabBar(props: BottomTabBarProps) {
         }),
       ]).start();
 
+      // Animate OUT Calories button (at position 1)
+      Animated.parallel([
+        Animated.timing(caloriesAnimOpacityValue, {
+          toValue: 0,
+          duration: 300,
+          useNativeDriver: false,
+        }),
+        Animated.timing(caloriesAnimTranslateYValue, {
+          toValue: 40,
+          duration: 300,
+          useNativeDriver: false,
+        }),
+      ]).start();
+
       // Animate OUT all middle items (including Calories at position 1)
       COLLAPSED_MIDDLE_ITEMS.forEach((_, index) => {
         Animated.parallel([
@@ -423,6 +457,20 @@ export function AnimatedTabBar(props: BottomTabBarProps) {
           useNativeDriver: false,
         }),
         Animated.timing(territoryAnimOutTranslateYValue, {
+          toValue: 40,
+          duration: 300,
+          useNativeDriver: false,
+        }),
+      ]).start();
+
+      // Animate OUT Calories button (at position 1)
+      Animated.parallel([
+        Animated.timing(caloriesAnimOpacityValue, {
+          toValue: 0,
+          duration: 300,
+          useNativeDriver: false,
+        }),
+        Animated.timing(caloriesAnimTranslateYValue, {
           toValue: 40,
           duration: 300,
           useNativeDriver: false,
@@ -510,6 +558,20 @@ export function AnimatedTabBar(props: BottomTabBarProps) {
         }),
       ]).start();
 
+      // Animate OUT Calories button (at position 1)
+      Animated.parallel([
+        Animated.timing(caloriesAnimOpacityValue, {
+          toValue: 0,
+          duration: 300,
+          useNativeDriver: false,
+        }),
+        Animated.timing(caloriesAnimTranslateYValue, {
+          toValue: 40,
+          duration: 300,
+          useNativeDriver: false,
+        }),
+      ]).start();
+
       // Animate OUT all middle items
       COLLAPSED_MIDDLE_ITEMS.forEach((_, index) => {
         Animated.parallel([
@@ -570,6 +632,8 @@ export function AnimatedTabBar(props: BottomTabBarProps) {
       });
       territoryAnimOutOpacityValue.setValue(0);
       territoryAnimOutTranslateYValue.setValue(40);
+      caloriesAnimOpacityValue.setValue(0);
+      caloriesAnimTranslateYValue.setValue(40);
       moneyAnimOpacityValue.setValue(0);
       moneyAnimTranslateYValue.setValue(40);
       habitsAnimOpacityValue.setValue(0);
@@ -585,6 +649,20 @@ export function AnimatedTabBar(props: BottomTabBarProps) {
           useNativeDriver: false,
         }),
         Animated.timing(territoryAnimOutTranslateYValue, {
+          toValue: 0,
+          duration: 300,
+          useNativeDriver: false,
+        }),
+      ]).start();
+
+      // Animate IN Calories button
+      Animated.parallel([
+        Animated.timing(caloriesAnimOpacityValue, {
+          toValue: 1,
+          duration: 300,
+          useNativeDriver: false,
+        }),
+        Animated.timing(caloriesAnimTranslateYValue, {
           toValue: 0,
           duration: 300,
           useNativeDriver: false,
@@ -711,6 +789,8 @@ export function AnimatedTabBar(props: BottomTabBarProps) {
     middleItemTranslateYValues,
     caloriesExpandedOpacityValues,
     caloriesExpandedTranslateYValues,
+    caloriesAnimOpacityValue,
+    caloriesAnimTranslateYValue,
     moneyExpandedOpacityValues,
     moneyExpandedTranslateYValues,
     habitsExpandedOpacityValues,
@@ -753,7 +833,7 @@ export function AnimatedTabBar(props: BottomTabBarProps) {
     if (!isAnimating.current) {
       // Always navigate to Money screen first
       if (state.index !== 3) {
-        navigation.navigate('money');
+        navigation.jumpTo('money');
       }
       // Then toggle the menu expansion animation
       toggleMoneyExpansion();
@@ -1103,7 +1183,18 @@ export function AnimatedTabBar(props: BottomTabBarProps) {
         >
           <TouchableOpacity
             onPress={() => {
-              console.log(`Tapped Money menu: ${tab.label}`);
+              if (tab.name === 'money-analysis') {
+                navigation.navigate('analysis');
+                collapseMenu();
+              } else if (tab.name === 'money-budget') {
+                navigation.navigate('budget');
+                collapseMenu();
+              } else if (tab.name === 'money-trans') {
+                navigation.navigate('transactions');
+                collapseMenu();
+              } else {
+                console.log(`Tapped Money menu: ${tab.label}`);
+              }
             }}
             activeOpacity={0.7}
             style={styles.tabContent}
@@ -1139,6 +1230,9 @@ export function AnimatedTabBar(props: BottomTabBarProps) {
             onPress={() => {
               if (isBackButton) {
                 handleBackPress();
+              } else if (tab.name === 'money-spend') {
+                navigation.navigate('spending');
+                collapseMenu();
               } else {
                 console.log(`Tapped Money menu: ${tab.label}`);
               }
@@ -1248,8 +1342,8 @@ export function AnimatedTabBar(props: BottomTabBarProps) {
               if (tab.name === 'home-profile') {
                 // Navigate to Profile screen with all features intact
                 navigation.navigate('profile');
-              } else {
-                console.log(`Tapped Home menu: ${tab.label}`);
+              } else if (tab.name === 'home-dashboard') {
+                navigation.navigate('dashboard');
               }
             }}
             activeOpacity={0.7}
@@ -1286,8 +1380,12 @@ export function AnimatedTabBar(props: BottomTabBarProps) {
             onPress={() => {
               if (isBackButton) {
                 handleBackPress();
-              } else {
-                console.log(`Tapped Home menu: ${tab.label}`);
+              } else if (tab.name === 'home-sleep') {
+                navigation.navigate('sleep');
+              } else if (tab.name === 'home-notes') {
+                navigation.navigate('notes');
+              } else if (tab.name === 'home-dashboard') {
+                navigation.navigate('dashboard');
               }
             }}
             activeOpacity={0.7}
@@ -1364,26 +1462,30 @@ export function AnimatedTabBar(props: BottomTabBarProps) {
 
           {/* Calories button (position 1 when not Territory, Home, Money or Habits expanded) */}
           {!isTerritoryExpanded && !isMoneyExpanded && !isHabitsExpanded && !isHomeExpanded && (
-            <TouchableOpacity
-              onPress={handleCaloriesPress}
+            <Animated.View
               style={[
                 styles.tab,
                 {
-                  opacity: 1,
-                  transform: [{ translateY: 0 }],
+                  opacity: caloriesAnimOpacityValue,
+                  transform: [{ translateY: caloriesAnimTranslateYValue }],
                 },
               ]}
-              activeOpacity={0.7}
             >
-              {renderTabIcon(
-                Apple,
-                state.index === 1 ? currentTheme.accent : currentTheme.secondaryText
-              )}
-              {renderTabLabel(
-                CALORIES_TAB.label,
-                state.index === 1 ? currentTheme.accent : currentTheme.secondaryText
-              )}
-            </TouchableOpacity>
+              <TouchableOpacity
+                onPress={handleCaloriesPress}
+                style={styles.tabContent}
+                activeOpacity={0.7}
+              >
+                {renderTabIcon(
+                  Apple,
+                  state.index === 1 ? currentTheme.accent : currentTheme.secondaryText
+                )}
+                {renderTabLabel(
+                  CALORIES_TAB.label,
+                  state.index === 1 ? currentTheme.accent : currentTheme.secondaryText
+                )}
+              </TouchableOpacity>
+            </Animated.View>
           )}
 
           {/* Remaining Calories menu items (Options 3-5, Back at positions 2-5) */}
@@ -1395,8 +1497,8 @@ export function AnimatedTabBar(props: BottomTabBarProps) {
               style={[
                 styles.tab,
                 {
-                  opacity: 1,
-                  transform: [{ translateY: 0 }],
+                  opacity: homeAnimOpacityValue,
+                  transform: [{ translateY: homeAnimTranslateYValue }],
                 },
               ]}
             >

@@ -1,14 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
-import { CheckSquare, DollarSign, Moon, Apple, Footprints } from 'lucide-react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert } from 'react-native';
+import { CheckSquare, DollarSign, Moon, Apple, Footprints, Clock, Activity, Award, Edit2, X } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
 import StatCard from '@/components/StatCard';
-import ChartCard from '@/components/ChartCard';
-import InsightCard from '@/components/InsightCard';
-import SleepTrackerCard from '@/components/SleepTrackerCard';
 import YearProgressCard from '@/components/YearProgressCard';
-import NotesSection from '@/components/NotesSection';
-import NotesViewModal from '@/components/NotesViewModal';
 import { useApp, THEME_CONFIG } from '@/providers/AppProvider';
 import {
   getMonthlyIncome,
@@ -20,11 +15,6 @@ import {
 
 export default function HomeScreen() {
   const router = useRouter();
-  const sleepTrackerRef = useRef<any>(null);
-  const notesSectionRef = useRef<ScrollView>(null);
-  const [showSleepModal, setShowSleepModal] = React.useState(false);
-  const [showNotesModal, setShowNotesModal] = useState(false);
-  const [editingNoteFromHistory, setEditingNoteFromHistory] = useState<{ id: string; note: any } | null>(null);
   const {
     habits,
     transactions,
@@ -37,10 +27,8 @@ export default function HomeScreen() {
     getTodayFoodLogs,
     runSessions,
     sleepSessions,
-    theme,
-    addSleepSession,
-    updateSleepSession,
     removeSleepSession,
+    theme,
     getTodayCompletedHabitsCount,
     currencySymbol,
     distanceUnit,
@@ -70,10 +58,6 @@ export default function HomeScreen() {
   const todaySleep = sleepSessions.find(s => s.date === today);
   const todaySleepHours = todaySleep ? (todaySleep.duration / 60).toFixed(1) : '0.0';
 
-  const habitChartData = getWeekHabitData();
-  const calorieChartData = getWeekCalorieData();
-  const spendingChartData = getWeekSpendingData();
-
   const avgTerritoryPerDay = (territoryKm / 7).toFixed(1);
   const habitCompletionPercent = totalHabits > 0 ? Math.round((completedHabits / totalHabits) * 100) : 0;
 
@@ -81,64 +65,31 @@ export default function HomeScreen() {
   const handleHabitsPress = () => router.push('/(tabs)/habits');
   const handleCaloriesPress = () => router.push('/(tabs)/calories');
   const handleSpentPress = () => router.push('/(tabs)/money');
-  const handleSleepPress = () => setShowSleepModal(true); // Open sleep modal
+  const handleSleepPress = () => router.push('/(tabs)/sleep'); // Navigate to Sleep Tracker screen
   const handleStepsPress = () => router.push('/(tabs)/territory'); // Territory/Running for steps
   const handleDistancePress = () => router.push('/(tabs)/territory'); // Territory/Running for distance
 
-  const handleEditNoteFromHistory = (noteId: string, note: any) => {
-    // Close the notes history modal
-    setShowNotesModal(false);
-    
-    // Set the note to be edited
-    setEditingNoteFromHistory({ id: noteId, note });
-    
-    // Scroll to notes section
-    setTimeout(() => {
-      notesSectionRef.current?.scrollTo({ y: 0, animated: true });
-    }, 100);
+  // Sleep quality color and label helper functions
+  const getQualityColor = (quality: number) => {
+    if (quality >= 4) return '#22C55E';
+    if (quality === 3) return '#F59E0B';
+    return '#EF4444';
   };
 
-  const generateInsight = () => {
-    const insights: string[] = [];
+  const getQualityLabel = (quality: number) => {
+    const labels = ['Poor', 'Fair', 'Good', 'Very Good', 'Excellent'];
+    return labels[quality - 1] || 'Unknown';
+  };
 
-    if (habitCompletionPercent < 50) {
-      insights.push('Low habit completion detected. Focus on your morning routine to build momentum.');
-    }
-
-    const recentExpenses = transactions
-      .filter(t => t.type === 'expense')
-      .slice(0, 5);
-    const foodDeliveryCount = recentExpenses.filter(t => t.category === 'Swiggy/Zomato').length;
-
-    if (foodDeliveryCount >= 3) {
-      insights.push('High food delivery spending detected. Consider meal prep to save money.');
-    }
-
-    if (totalSteps < 3000) {
-      insights.push('Steps are low this week. Territory runs can help boost your activity level.');
-    }
-
-    if (todayCalories > 2500) {
-      insights.push('Calorie intake is higher than usual today. Stay mindful of portion sizes.');
-    }
-
-    // Missed run + high calories rule
-    const todayStr = new Date().toISOString().split('T')[0];
-    const ranToday = runSessions.some(r => r.date.split('T')[0] === todayStr);
-    if (!ranToday && todayCalories > 1800) {
-      insights.push('Missed running + high food calories today — consider a short Territory run.');
-    }
-
-    if (insights.length === 0) {
-      return 'Great progress! You\'re maintaining consistent habits and balanced spending. Keep it up!';
-    }
-
-    return insights[0];
+  // Handler to edit today's sleep
+  const handleEditTodaysSleep = () => {
+    // Navigate to sleep tracker which will show today's data
+    handleSleepPress();
   };
 
   return (
     <>
-    <ScrollView ref={notesSectionRef} style={[styles.container, { backgroundColor: currentTheme.background }]} contentContainerStyle={styles.contentContainer}>
+    <ScrollView style={[styles.container, { backgroundColor: currentTheme.background }]} contentContainerStyle={styles.contentContainer}>
       <View style={styles.header}>
         <View>
           <Text style={[styles.greeting, { color: currentTheme.text }]}>Welcome back {userProfile.name}</Text>
@@ -211,14 +162,7 @@ export default function HomeScreen() {
         </View>
       </View>
 
-      <SleepTrackerCard
-        sleepSessions={sleepSessions}
-        onAddSleep={addSleepSession}
-        onEditSleep={updateSleepSession}
-        onDeleteSleep={removeSleepSession}
-        showModal={showSleepModal}
-        onModalVisibilityChange={setShowSleepModal}
-      />
+
 
       <View style={styles.performanceSection}>
         <Text style={[styles.sectionTitle, { color: currentTheme.text }]}>Performance Metrics</Text>
@@ -242,36 +186,132 @@ export default function HomeScreen() {
         </View>
       </View>
 
+      {/* Today's Sleep Section */}
+      {todaySleep ? (
+        <View style={[styles.todaysSleepCard, { backgroundColor: currentTheme.card, borderColor: currentTheme.border }]}>
+          <Text style={[styles.sectionTitle, { color: currentTheme.text }]}>Today's Sleep</Text>
+          
+          <View style={styles.todaysSleepSessionDetails}>
+            {/* Bed Time */}
+            <View style={[styles.todaysSleepDetailRow, { backgroundColor: 'rgba(139, 92, 246, 0.05)' }]}>
+              <View style={styles.todaysSleepDetailLeft}>
+                <Clock size={20} color="#8B5CF6" />
+                <Text style={[styles.todaysSleepDetailLabel, { color: currentTheme.secondaryText }]}>Bed Time</Text>
+              </View>
+              <Text style={[styles.todaysSleepDetailValue, { color: currentTheme.text }]}>
+                {todaySleep.bedTime}
+              </Text>
+            </View>
+
+            {/* Wake Time */}
+            <View style={[styles.todaysSleepDetailRow, { backgroundColor: 'rgba(139, 92, 246, 0.05)' }]}>
+              <View style={styles.todaysSleepDetailLeft}>
+                <Moon size={20} color="#F59E0B" />
+                <Text style={[styles.todaysSleepDetailLabel, { color: currentTheme.secondaryText }]}>Wake Time</Text>
+              </View>
+              <Text style={[styles.todaysSleepDetailValue, { color: currentTheme.text }]}>
+                {todaySleep.wakeTime}
+              </Text>
+            </View>
+
+            {/* Duration */}
+            <View style={[styles.todaysSleepDetailRow, { backgroundColor: 'rgba(139, 92, 246, 0.05)' }]}>
+              <View style={styles.todaysSleepDetailLeft}>
+                <Activity size={20} color="#22C55E" />
+                <Text style={[styles.todaysSleepDetailLabel, { color: currentTheme.secondaryText }]}>Duration</Text>
+              </View>
+              <Text style={[styles.todaysSleepDetailValue, { color: currentTheme.text }]}>
+                {(todaySleep.duration / 60).toFixed(1)}h
+              </Text>
+            </View>
+
+            {/* Quality */}
+            <View 
+              style={[
+                styles.todaysSleepDetailRow,
+                { backgroundColor: getQualityColor(todaySleep.quality) + '15', paddingVertical: 12 },
+              ]}
+            >
+              <View style={styles.todaysSleepDetailLeft}>
+                <Award size={20} color={getQualityColor(todaySleep.quality)} />
+                <Text style={[styles.todaysSleepDetailLabel, { color: currentTheme.secondaryText }]}>Quality</Text>
+              </View>
+              <Text style={[styles.todaysSleepDetailValue, { color: getQualityColor(todaySleep.quality), fontWeight: '700' }]}>
+                {getQualityLabel(todaySleep.quality)}
+              </Text>
+            </View>
+
+            {/* Notes */}
+            {todaySleep.notes && (
+              <View style={[styles.todaysSleepNotesSection, { backgroundColor: currentTheme.secondaryBackground, borderColor: currentTheme.border }]}>
+                <Text style={[styles.todaysSleepNotesLabel, { color: currentTheme.secondaryText }]}>Notes</Text>
+                <Text style={[styles.todaysSleepNotesValue, { color: currentTheme.text }]}>{todaySleep.notes}</Text>
+              </View>
+            )}
+          </View>
+
+          {/* Edit and Delete Actions */}
+          <View style={styles.todaysSleepActions}>
+            <TouchableOpacity
+              style={[styles.todaysSleepEditButton, { backgroundColor: '#8B5CF6' }]}
+              onPress={handleEditTodaysSleep}
+            >
+              <Edit2 size={18} color="#FFF" style={{ marginRight: 4 }} />
+              <Text style={styles.todaysSleepEditButtonText}>Edit</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.todaysSleepDeleteButton, { borderColor: '#EF4444' }]}
+              onPress={() => {
+                Alert.alert(
+                  'Delete Sleep Record',
+                  'Are you sure you want to delete this sleep record?',
+                  [
+                    { text: 'Cancel', onPress: () => {}, style: 'cancel' },
+                    {
+                      text: 'Delete',
+                      onPress: async () => {
+                        try {
+                          if (removeSleepSession) {
+                            await removeSleepSession(todaySleep.id);
+                          }
+                        } catch (error) {
+                          console.error('Error deleting sleep:', error);
+                        }
+                      },
+                      style: 'destructive',
+                    },
+                  ],
+                  { cancelable: false }
+                );
+              }}
+            >
+              <X size={24} color="#EF4444" />
+            </TouchableOpacity>
+          </View>
+        </View>
+      ) : (
+        /* Empty State - No Sleep Data */
+        <View style={[styles.todaysSleepCard, { backgroundColor: currentTheme.card, borderColor: currentTheme.border }]}>
+          <View style={styles.todaysSleepEmptyState}>
+            <Moon size={48} color={currentTheme.secondaryText} style={{ marginBottom: 12 }} />
+            <Text style={[styles.emptyStateTitleHome, { color: currentTheme.text }]}>
+              No sleep data for today
+            </Text>
+            <Text style={[styles.emptyStateSubtitleHome, { color: currentTheme.secondaryText }]}>
+              Log your sleep to track your rest
+            </Text>
+            <TouchableOpacity 
+              style={[styles.logSleepButton, { backgroundColor: '#8B5CF6' }]}
+              onPress={handleEditTodaysSleep}
+            >
+              <Moon size={18} color="#FFF" style={{ marginRight: 6 }} />
+              <Text style={styles.logSleepButtonText}>Log Sleep</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
+
       <YearProgressCard year={new Date().getFullYear()} />
-
-      <NotesSection 
-        onViewNotesPress={() => setShowNotesModal(true)}
-        editingNoteFromHistory={editingNoteFromHistory}
-        onEditModeEntered={() => setEditingNoteFromHistory(null)}
-      />
-
-      <ChartCard
-        title="7-Day Habit Streak"
-        data={habitChartData}
-        maxValue={Math.max(...habitChartData.map(d => d.value), 10)}
-        color="#FF5722"
-      />
-
-      <ChartCard
-        title="7-Day Calorie Intake"
-        data={calorieChartData}
-        maxValue={Math.max(...calorieChartData.map(d => d.value), 2500)}
-        color="#22C55E"
-      />
-
-      <ChartCard
-        title="7-Day Spending"
-        data={spendingChartData}
-        maxValue={Math.max(...spendingChartData.map(d => d.value), 1500)}
-        color="#EF4444"
-      />
-
-      <InsightCard insight={generateInsight()} />
 
       <View style={[styles.summaryCard, { backgroundColor: currentTheme.card, borderColor: currentTheme.border }]}>
         <View style={[styles.summaryRow, { borderTopColor: currentTheme.border }]}>
@@ -292,12 +332,6 @@ export default function HomeScreen() {
 
       <View style={styles.bottomPadding} />
     </ScrollView>
-
-      <NotesViewModal 
-        visible={showNotesModal} 
-        onClose={() => setShowNotesModal(false)}
-        onEditNote={handleEditNoteFromHistory}
-      />
     </>
   );
 }
@@ -467,5 +501,132 @@ const styles = StyleSheet.create({
   habitGridLegend: {
     fontSize: 12,
     textAlign: 'center',
+  },
+  sleepSection: {
+    backgroundColor: '#0F172A',
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 16,
+    marginBottom: 12,
+  },
+  sleepContent: {
+    gap: 12,
+  },
+  sleepGrid: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  sleepItem: {
+    flex: 1,
+    backgroundColor: '#1E293B',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sleepValue: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#E2E8F0',
+    marginBottom: 2,
+  },
+  sleepLabel: {
+    fontSize: 11,
+    color: '#94A3B8',
+    textAlign: 'center',
+  },
+  todaysSleepCard: {
+    borderRadius: 12,
+    padding: 16,
+    borderWidth: 1,
+    marginBottom: 12,
+  },
+  todaysSleepSessionDetails: {
+    gap: 12,
+    marginVertical: 12,
+  },
+  todaysSleepDetailRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 16,
+    borderRadius: 12,
+  },
+  todaysSleepDetailLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  todaysSleepDetailLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  todaysSleepDetailValue: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  todaysSleepNotesSection: {
+    borderRadius: 12,
+    padding: 12,
+    borderWidth: 1,
+  },
+  todaysSleepNotesLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    marginBottom: 6,
+  },
+  todaysSleepNotesValue: {
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  todaysSleepActions: {
+    flexDirection: 'row',
+    gap: 12,
+    marginTop: 12,
+  },
+  todaysSleepEditButton: {
+    flex: 1,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderRadius: 12,
+    paddingVertical: 12,
+  },
+  todaysSleepEditButtonText: {
+    color: '#FFF',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  todaysSleepDeleteButton: {
+    width: 48,
+    height: 48,
+    borderRadius: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 2,
+  },
+  todaysSleepEmptyState: {
+    alignItems: 'center',
+    paddingVertical: 32,
+    gap: 8,
+  },
+  emptyStateTitleHome: {
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  emptyStateSubtitleHome: {
+    fontSize: 13,
+    marginBottom: 8,
+  },
+  logSleepButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 8,
+    gap: 6,
   },
 });

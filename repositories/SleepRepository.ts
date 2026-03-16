@@ -91,16 +91,16 @@ export class SleepRepository {
       const raw = await AsyncStorage.getItem(this.key);
       if (raw) {
         const data = JSON.parse(raw);
-        // console.log('Loaded sleep sessions:', data);
+        console.log('🌙 [SleepRepo] Loaded sleep sessions:', data);
         return data;
       }
       
       // Initialize with mock data on first load
-      // console.log('Initializing with mock sleep data');
+      console.log('🌙 [SleepRepo] Initializing with mock sleep data');
       await AsyncStorage.setItem(this.key, JSON.stringify(INITIAL_SLEEP_DATA));
       return INITIAL_SLEEP_DATA;
     } catch (error) {
-      // console.error('Error loading sleep sessions:', error);
+      console.error('🌙 [SleepRepo] Error loading sleep sessions:', error);
       return [];
     }
   }
@@ -137,16 +137,16 @@ export class SleepRepository {
       
       if (existingIndex >= 0) {
         sessions[existingIndex] = session;
-        // console.log('Updated sleep session for date:', session.date);
+        console.log('🌙 [SleepRepo] Updated sleep session for date:', session.date);
       } else {
         sessions.push(session);
-        // console.log('Added new sleep session for date:', session.date);
+        console.log('🌙 [SleepRepo] Added new sleep session for date:', session.date);
       }
       
-      // console.log('Saving sleep sessions:', sessions);
+      console.log('🌙 [SleepRepo] Saving sleep sessions:', sessions);
       await AsyncStorage.setItem(this.key, JSON.stringify(sessions));
     } catch (error) {
-      // console.error('Error saving sleep session:', error);
+      console.error('🌙 [SleepRepo] Error saving sleep session:', error);
       throw error;
     }
   }
@@ -176,11 +176,11 @@ export class SleepRepository {
     try {
       const sessions = await this.getAll();
       const filtered = sessions.filter(s => s.id !== id);
-      // console.log('Deleting sleep session with id:', id);
-      // console.log('Remaining sessions:', filtered);
+      console.log('🌙 [SleepRepo] Deleting sleep session with id:', id);
+      console.log('🌙 [SleepRepo] Remaining sessions:', filtered);
       await AsyncStorage.setItem(this.key, JSON.stringify(filtered));
     } catch (error) {
-      // console.error('Error deleting sleep session:', error);
+      console.error('🌙 [SleepRepo] Error deleting sleep session:', error);
       throw error;
     }
   }
@@ -191,9 +191,9 @@ export class SleepRepository {
   async clear(): Promise<void> {
     try {
       await AsyncStorage.removeItem(this.key);
-      // console.log('Cleared all sleep data');
+      console.log('🌙 [SleepRepo] Cleared all sleep data');
     } catch (error) {
-      // console.error('Error clearing sleep data:', error);
+      console.error('🌙 [SleepRepo] Error clearing sleep data:', error);
       throw error;
     }
   }

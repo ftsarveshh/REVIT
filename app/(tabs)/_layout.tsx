@@ -74,6 +74,62 @@ export default function TabLayout() {
           tabBarIcon: ({ color }) => <Settings size={24} color={color} />,
         }}
       />
+      <Tabs.Screen
+        name="dashboard"
+        options={{
+          title: "Dashboard",
+          href: null,
+        }}
+      />
+      <Tabs.Screen
+        name="budget"
+        options={{
+          title: "Budget",
+          href: null,
+        }}
+      />
+      <Tabs.Screen
+        name="spending"
+        options={{
+          title: "Spending",
+          href: null,
+        }}
+      />
+      <Tabs.Screen
+        name="analysis"
+        options={{
+          title: "Analysis",
+          href: null,
+        }}
+      />
+      <Tabs.Screen
+        name="transactions"
+        options={{
+          title: "Transactions",
+          href: null,
+        }}
+      />
+      <Tabs.Screen
+        name="sleep"
+        options={{
+          title: "Sleep",
+          href: null,
+        }}
+      />
+      <Tabs.Screen
+        name="notes"
+        options={{
+          title: "Notes",
+          href: null,
+        }}
+      />
+      <Tabs.Screen
+        name="profile"
+        options={{
+          title: "Profile",
+          href: null,
+        }}
+      />
       </Tabs>
     </TerritoryAnimationProvider>
   );

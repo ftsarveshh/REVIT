@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Modal, TextInput } from 'react-native';
-import { Plus, X, Check, Trash2, Edit, Home, CreditCard, Smartphone, TrendingUp, ShoppingCart, Utensils, Heart, Music, DollarSign, Wallet, Zap, Lightbulb, GraduationCap, Pill, Phone, Bus, Droplets, Fuel, PiggyBank, Briefcase, Target } from 'lucide-react-native';
+import { Plus, X, Check, Trash2, Edit, Home, CreditCard, Smartphone, TrendingUp, ShoppingCart, Utensils, Heart, Music, Wallet, Zap, Lightbulb, GraduationCap, Pill, Phone, Bus, Droplets, Fuel, PiggyBank, Briefcase, DollarSign, Target } from 'lucide-react-native';
 import { useApp, THEME_CONFIG } from '@/providers/AppProvider';
 import { useAlert } from '@/providers/AlertProvider';
 import { getTodayDate, getCurrentMonthYear, getMonthName, getDaysInMonth, createDateString, formatDateForDisplay, getCurrentDay, getCurrentDateTimeString } from '@/utilities/dateUtils';
@@ -80,7 +80,6 @@ export default function MoneyScreen() {
   const [showDayModal, setShowDayModal] = useState(false);
   const [showCustomCategoryModal, setShowCustomCategoryModal] = useState(false);
   const [showBudgetModal, setShowBudgetModal] = useState(false);
-  const [showSpendingTableModal, setShowSpendingTableModal] = useState(false);
   const [showCategoryDetailsModal, setShowCategoryDetailsModal] = useState(false);
   const [showAllTransactionsModal, setShowAllTransactionsModal] = useState(false);
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
@@ -119,61 +118,7 @@ export default function MoneyScreen() {
 
   const recentTransactions = getTransactionsFromPast4Months();
 
-  // Calculate monthly income and expense data for past 12 months
-  const getMonthlySpendingData = () => {
-    const today = new Date();
-    const months = [];
-    const monthData = {
-      income: {} as Record<string, number>,
-      expense: {} as Record<string, number>,
-    };
-
-    const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 
-                        'July', 'August', 'September', 'October', 'November', 'December'];
-
-    // Get data for past 12 months (including current month)
-    for (let i = 11; i >= 0; i--) {
-      const date = new Date(today.getFullYear(), today.getMonth() - i, 1);
-      const year = date.getFullYear();
-      const month = date.getMonth();
-      const monthKey = `${year}-${String(month + 1).padStart(2, '0')}`;
-      const monthName = monthNames[month];
-
-      months.push({ 
-        name: monthName.substring(0, 3), 
-        fullName: monthName, 
-        year, 
-        month: month + 1,
-        key: monthKey 
-      });
-
-      // Initialize with 0
-      monthData.income[monthKey] = 0;
-      monthData.expense[monthKey] = 0;
-    }
-
-    // Aggregate transactions by month
-    transactions.forEach(tx => {
-      const txDate = new Date(tx.date);
-      const txYear = txDate.getFullYear();
-      const txMonth = txDate.getMonth();
-      const monthKey = `${txYear}-${String(txMonth + 1).padStart(2, '0')}`;
-
-      // Only include data if it's within our 12-month window
-      if (monthData.income.hasOwnProperty(monthKey)) {
-        if (tx.type === 'income') {
-          monthData.income[monthKey] += tx.amount;
-        } else {
-          monthData.expense[monthKey] += tx.amount;
-        }
-      }
-    });
-
-    return { months, monthData };
-  };
-
-  const { months: monthsList, monthData: monthlyData } = getMonthlySpendingData();
-
+  // Calculate total income and expense
   const totalIncome = transactions.filter(t => t.type === 'income').reduce((sum, t) => sum + t.amount, 0);
   const totalExpense = transactions.filter(t => t.type === 'expense').reduce((sum, t) => sum + t.amount, 0);
 
@@ -503,22 +448,6 @@ export default function MoneyScreen() {
       <View style={[styles.header, { backgroundColor: currentTheme.secondaryBackground }]}>
         <View style={styles.headerContent}>
           <Text style={[styles.title, { color: currentTheme.text }]}>Money</Text>
-          <View style={styles.headerButtonsGroup}>
-            <TouchableOpacity 
-              style={[styles.budgetButton, { backgroundColor: currentTheme.accent }]}
-              onPress={() => setShowBudgetModal(true)}
-            >
-              <Target size={18} color="#FFFFFF" />
-              <Text style={styles.budgetButtonText}>Budget</Text>
-            </TouchableOpacity>
-            <TouchableOpacity 
-              style={[styles.budgetButton, { backgroundColor: currentTheme.accent }]}
-              onPress={() => setShowSpendingTableModal(true)}
-            >
-              <DollarSign size={18} color="#FFFFFF" />
-              <Text style={styles.budgetButtonText}>Spending</Text>
-            </TouchableOpacity>
-          </View>
         </View>
       </View>
 
@@ -1663,97 +1592,6 @@ export default function MoneyScreen() {
           </View>
         </View>
       </Modal>
-
-      {/* Spending Table Modal - 12 Months Income & Expense as Vertical Table */}
-      <Modal
-        visible={showSpendingTableModal}
-        animationType="slide"
-        transparent
-        onRequestClose={() => setShowSpendingTableModal(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, { backgroundColor: currentTheme.secondaryBackground }]}>
-            <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: currentTheme.text }]}>
-                12-Month Spending Overview
-              </Text>
-              <TouchableOpacity onPress={() => setShowSpendingTableModal(false)}>
-                <X size={24} color={currentTheme.secondaryText} />
-              </TouchableOpacity>
-            </View>
-
-            <ScrollView 
-              style={styles.spendingTableScroll}
-              showsVerticalScrollIndicator={true}
-              scrollEventThrottle={16}
-            >
-              <View style={styles.spendingTableVertical}>
-                {/* Header Row - Static */}
-                <View style={[styles.spendingTableVerticalRow, styles.spendingTableVerticalHeader, { backgroundColor: currentTheme.card, borderBottomColor: currentTheme.border }]}>
-                  <View style={styles.spendingVerticalMonthCell}>
-                    <Text style={[styles.spendingVerticalCellLabel, { color: currentTheme.text }]}>Month</Text>
-                  </View>
-                  <View style={styles.spendingVerticalValueCell}>
-                    <Text style={[styles.spendingVerticalCellLabel, { color: '#22C55E', fontWeight: '700' }]}>Income</Text>
-                  </View>
-                  <View style={styles.spendingVerticalValueCell}>
-                    <Text style={[styles.spendingVerticalCellLabel, { color: '#EF4444', fontWeight: '700' }]}>Expense</Text>
-                  </View>
-                  <View style={styles.spendingVerticalValueCell}>
-                    <Text style={[styles.spendingVerticalCellLabel, { color: currentTheme.text, fontWeight: '700' }]}>Net</Text>
-                  </View>
-                </View>
-
-                {/* Data Rows - One month per row */}
-                {[...monthsList].reverse().map((month, idx) => {
-                  const monthKey = month.key;
-                  const monthIncome = monthlyData.income[monthKey] || 0;
-                  const monthExpense = monthlyData.expense[monthKey] || 0;
-                  const monthNet = monthIncome - monthExpense;
-                  const isPositive = monthNet >= 0;
-
-                  return (
-                    <View 
-                      key={monthKey}
-                      style={[
-                        styles.spendingTableVerticalRow, 
-                        { 
-                          backgroundColor: currentTheme.card,
-                          borderBottomColor: currentTheme.border
-                        }
-                      ]}
-                    >
-                      <View style={styles.spendingVerticalMonthCell}>
-                        <Text style={[styles.spendingVerticalMonthName, { color: currentTheme.text }]}>
-                          {month.fullName}
-                        </Text>
-                        <Text style={[styles.spendingVerticalYear, { color: currentTheme.secondaryText }]}>
-                          {month.year}
-                        </Text>
-                      </View>
-                      <View style={styles.spendingVerticalValueCell}>
-                        <Text style={[styles.spendingVerticalValue, { color: '#22C55E' }]}>
-                          {monthIncome > 0 ? currencySymbol + (monthIncome / 1000).toFixed(1) + 'k' : '—'}
-                        </Text>
-                      </View>
-                      <View style={styles.spendingVerticalValueCell}>
-                        <Text style={[styles.spendingVerticalValue, { color: '#EF4444' }]}>
-                          {monthExpense > 0 ? currencySymbol + (monthExpense / 1000).toFixed(1) + 'k' : '—'}
-                        </Text>
-                      </View>
-                      <View style={styles.spendingVerticalValueCell}>
-                        <Text style={[styles.spendingVerticalValue, { color: isPositive ? '#22C55E' : '#EF4444' }]}>
-                          {isPositive ? '+' : ''}{currencySymbol}{(monthNet / 1000).toFixed(1)}k
-                        </Text>
-                      </View>
-                    </View>
-                  );
-                })}
-              </View>
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
     </View>
   );
 }
@@ -2738,23 +2576,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  headerButtonsGroup: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  budgetButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 8,
-  },
-  budgetButtonText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '600',
-  },
   chartSectionWrapper: {
     paddingVertical: 16,
   },
@@ -3219,115 +3040,5 @@ const styles = StyleSheet.create({
   legendText: {
     fontSize: 12,
     fontWeight: '500',
-  },
-  spendingTableScroll: {
-    flex: 1,
-  },
-  spendingTable: {
-    flexDirection: 'column',
-  },
-  spendingTableRow: {
-    flexDirection: 'row',
-    borderBottomWidth: 1,
-  },
-  spendingTableHeader: {
-    borderBottomWidth: 2,
-  },
-  spendingTableCell: {
-    width: 70,
-    paddingVertical: 12,
-    paddingHorizontal: 8,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderRightWidth: 1,
-    borderBottomWidth: 1,
-  },
-  spendingTableLabelCell: {
-    width: 60,
-    minWidth: 60,
-  },
-  spendingTableMonthCell: {
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  spendingCellLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    textAlign: 'center',
-  },
-  spendingMonthHeader: {
-    fontSize: 10,
-    fontWeight: '700',
-    textAlign: 'center',
-  },
-  spendingMonthSubHeader: {
-    fontSize: 8,
-    fontWeight: '500',
-    textAlign: 'center',
-    marginTop: 2,
-  },
-  spendingRowLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    textAlign: 'center',
-  },
-  spendingCellValue: {
-    fontSize: 10,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
-  monthGroup: {
-    marginBottom: 16,
-  },
-  monthGroupHeader: {
-    fontSize: 12,
-    fontWeight: '700',
-    marginBottom: 8,
-    paddingHorizontal: 4,
-    paddingVertical: 4,
-  },
-  spendingTableVertical: {
-    flexDirection: 'column',
-  },
-  spendingTableVerticalRow: {
-    flexDirection: 'row',
-    borderBottomWidth: 1,
-    paddingVertical: 12,
-  },
-  spendingTableVerticalHeader: {
-    borderBottomWidth: 2,
-    paddingVertical: 14,
-  },
-  spendingVerticalMonthCell: {
-    flex: 1.2,
-    paddingHorizontal: 12,
-    justifyContent: 'center',
-  },
-  spendingVerticalValueCell: {
-    flex: 0.9,
-    paddingHorizontal: 8,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  spendingVerticalCellLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    textAlign: 'center',
-  },
-  spendingVerticalMonthName: {
-    fontSize: 12,
-    fontWeight: '600',
-    textAlign: 'left',
-    marginBottom: 2,
-  },
-  spendingVerticalYear: {
-    fontSize: 10,
-    fontWeight: '400',
-    textAlign: 'left',
-  },
-  spendingVerticalValue: {
-    fontSize: 10,
-    fontWeight: '700',
-    textAlign: 'center',
   },
 });

@@ -1,5 +1,8 @@
 # Learn more https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files
 
+# Archived documentation (old iterations)
+docs/archived/
+
 # dependencies
 node_modules/
 

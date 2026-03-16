@@ -714,21 +714,26 @@ export const [AppProvider, useApp] = createContextHook(() => {
 
   const addSleepSession = async (sleep: SleepSession) => {
     try {
+      console.log('🌙 [AppProvider] addSleepSession called with:', sleep);
       await sleepRepo.save(sleep as SleepSessionDTO);
+      console.log('🌙 [AppProvider] addSleepSession saved to repo, updating state');
       setSleepSessions(prev => {
         // Prevent race condition: ensure only one entry per date
         const filtered = prev.filter(s => s.date !== sleep.date);
         return [sleep, ...filtered];
       });
+      console.log('🌙 [AppProvider] addSleepSession state updated');
     } catch (error) {
-      // console.error('Failed to add sleep session:', error);
+      console.error('🌙 [AppProvider] Failed to add sleep session:', error);
       throw error;
     }
   };
 
   const updateSleepSession = async (sleep: SleepSession) => {
     try {
+      console.log('🌙 [AppProvider] updateSleepSession called with:', sleep);
       await sleepRepo.save(sleep as SleepSessionDTO);
+      console.log('🌙 [AppProvider] updateSleepSession saved to repo, updating state');
       setSleepSessions(prev => {
         const exists = prev.some(s => s.date === sleep.date);
         if (exists) {
@@ -737,18 +742,21 @@ export const [AppProvider, useApp] = createContextHook(() => {
           return [sleep, ...prev];
         }
       });
+      console.log('🌙 [AppProvider] updateSleepSession state updated');
     } catch (error) {
-      // console.error('Failed to update sleep session:', error);
+      console.error('🌙 [AppProvider] Failed to update sleep session:', error);
       throw error;
     }
   };
 
   const removeSleepSession = async (id: string) => {
     try {
+      console.log('🌙 [AppProvider] removeSleepSession called with id:', id);
       await sleepRepo.delete(id);
       setSleepSessions(prev => prev.filter(s => s.id !== id));
+      console.log('🌙 [AppProvider] removeSleepSession state updated');
     } catch (error) {
-      // console.error('Failed to remove sleep session:', error);
+      console.error('🌙 [AppProvider] Failed to remove sleep session:', error);
       throw error;
     }
   };
