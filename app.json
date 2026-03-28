@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "extra": {
+      "eas": {
+        "projectId": "331333d5-c435-43a8-8d3b-cf365acb7311"
+      }
+    },
+    "android": {
+      "package": "com.sarveshshinde17.app"
+    }
+  }
+}
